@@ -86,8 +86,8 @@ class DnmBeaconManager(
             BeaconResult.fromBeaconData(
                 beaconData = beaconData,
                 macAddress = beaconData.id,
-                distance = calculateDistance(beaconData.filteredRssi, -59),
-                txPower = -59
+                distance = calculateDistance(beaconData.filteredRssi, config.defaultTxPower),
+                txPower = config.defaultTxPower
             )
         }
         
@@ -98,6 +98,7 @@ class DnmBeaconManager(
     private fun calculateDistance(rssi: Double, txPower: Int): Double {
         if (rssi == 0.0) return -1.0
         
+        // Use a more accurate path loss model
         val ratio = txPower.toDouble() / rssi
         return if (ratio < 1.0) {
             ratio.pow(10.0)

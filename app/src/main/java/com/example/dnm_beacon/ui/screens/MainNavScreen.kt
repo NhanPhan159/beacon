@@ -1,0 +1,86 @@
+package com.example.dnm_beacon.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.dnm_beacon.ui.components.BottomNavBar
+import com.example.dnm_beacon.ui.components.BottomSheetContent
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainNavScreen() {
+    val sheetState = rememberModalBottomSheetState()
+    var showSheet by remember { mutableStateOf(false) }
+    val navController = rememberNavController()
+    val navItems = listOf("home", "map", "guide")
+    var selectedNav by remember { mutableStateOf(0) }
+
+    Box(Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = "home",
+            modifier = Modifier.fillMaxSize()
+        ) {
+            composable("home") { HomeScreen() }
+            composable("map") { MapScreen() }
+            composable("guide") { GuideScreen() }
+        }
+
+        // Floating bottom nav + FAB
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .height(64.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(32.dp),
+                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.background,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(64.dp)
+            ) {
+                BottomNavBar(
+                    selected = selectedNav,
+                    onItemSelected = {
+                        selectedNav = it
+                        navController.navigate(navItems[it]) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            FloatingActionButton(
+                onClick = { showSheet = true },
+                modifier = Modifier
+                    .size(64.dp)
+            ) {
+                Icon(Icons.Filled.Favorite, contentDescription = "Open Sheet")
+            }
+        }
+
+        if (showSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showSheet = false },
+                sheetState = sheetState
+            ) {
+                BottomSheetContent()
+            }
+        }
+    }
+} 

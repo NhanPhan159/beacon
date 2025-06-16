@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.dnm_beacon.beacon.DnmBeaconManager
 import com.example.dnm_beacon.models.BeaconInfo
+import com.example.dnm_beacon.ui.screens.MainNavScreen
 import com.example.dnm_beacon.ui.theme.DnmBeaconTheme
 
 class MainActivity : ComponentActivity() {
@@ -60,9 +61,7 @@ class MainActivity : ComponentActivity() {
         beaconManager = DnmBeaconManager(this)
         
         setContent {
-            DnmBeaconTheme {
-                BeaconScannerScreen()
-            }
+            MainNavScreen()
         }
         
         checkPermissionsAndStart()
