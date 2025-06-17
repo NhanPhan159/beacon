@@ -14,25 +14,40 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.dnm_beacon.ui.components.BottomNavBar
 import com.example.dnm_beacon.ui.components.BottomSheetContent
+import com.example.dnm_beacon.ui.components.MapComponent
+import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainNavScreen() {
     val sheetState = rememberModalBottomSheetState()
     var showSheet by remember { mutableStateOf(false) }
-    val navController = rememberNavController()
-    val navItems = listOf("home", "map", "guide")
     var selectedNav by remember { mutableStateOf(0) }
+    val navController = rememberNavController()
+    val mapViewModel = remember { MapViewModel() }
+    
+    val navItems = listOf("home", "map", "guide")
 
     Box(Modifier.fillMaxSize()) {
+        MapComponent(
+            mapViewModel = mapViewModel,
+            modifier = Modifier.fillMaxSize()
+        )
+        
         NavHost(
             navController = navController,
             startDestination = "home",
             modifier = Modifier.fillMaxSize()
         ) {
-            composable("home") { HomeScreen() }
-            composable("map") { MapScreen() }
-            composable("guide") { GuideScreen() }
+            composable("home") { 
+                HomeScreen()
+            }
+            composable("map") { 
+                MapScreen(mapViewModel = mapViewModel)
+            }
+            composable("guide") { 
+                GuideScreen(mapViewModel = mapViewModel)
+            }
         }
 
         // Floating bottom nav + FAB
@@ -53,7 +68,7 @@ fun MainNavScreen() {
             ) {
                 BottomNavBar(
                     selected = selectedNav,
-                    onItemSelected = {
+                    onItemSelected = { 
                         selectedNav = it
                         navController.navigate(navItems[it]) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
