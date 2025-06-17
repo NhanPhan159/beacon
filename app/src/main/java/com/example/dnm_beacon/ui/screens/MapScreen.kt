@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
@@ -21,6 +22,7 @@ import com.example.dnm_beacon.ui.viewmodel.MapMode
 @Composable
 fun MapScreen(mapViewModel: MapViewModel) {
     var showSheet by remember { mutableStateOf(true) }
+    val currentFloor by mapViewModel.currentFloor
     
     LaunchedEffect(Unit) {
         mapViewModel.setMapMode(MapMode.NORMAL)
@@ -90,8 +92,20 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 shadowElevation = 4.dp,
                 modifier = Modifier.size(44.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("F2", color = Color(0xFFFFA726), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Button(
+                    onClick = { mapViewModel.switchToNextFloor() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = Color(0xFFFFA726)
+                    ),
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Text(
+                        currentFloor.displayName.first().toString(), // F for Floor, G for Ground, etc.
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -116,6 +130,24 @@ fun MapScreen(mapViewModel: MapViewModel) {
                     Text("⚙", color = Color(0xFFFFA726), fontSize = 20.sp)
                 }
             }
+        }
+
+        // Floor indicator
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 80.dp)
+        ) {
+            Text(
+                currentFloor.displayName,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                color = Color(0xFFFFA726)
+            )
         }
 
         // Bottom sheet for story list
