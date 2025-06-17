@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,15 +17,18 @@ import com.example.dnm_beacon.ui.components.BottomNavBar
 import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
+import com.example.dnm_beacon.sync.SyncViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainNavScreen() {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState()
     var showSheet by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
+    val syncViewModel = remember { SyncViewModel(context) }
     
     val navItems = listOf("home", "map", "guide")
 
@@ -43,6 +47,7 @@ fun MainNavScreen() {
                 HomeScreen(
                     navController = navController,
                     mapViewModel = mapViewModel,
+                    syncViewModel = syncViewModel,
                     onNavigateToMap = { selectedNav = 1 }
                 )
             }
