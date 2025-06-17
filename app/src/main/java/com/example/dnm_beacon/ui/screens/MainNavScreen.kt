@@ -40,7 +40,11 @@ fun MainNavScreen() {
             modifier = Modifier.fillMaxSize()
         ) {
             composable("home") { 
-                HomeScreen()
+                HomeScreen(
+                    navController = navController,
+                    mapViewModel = mapViewModel,
+                    onNavigateToMap = { selectedNav = 1 }
+                )
             }
             composable("map") { 
                 MapScreen(mapViewModel = mapViewModel)

@@ -17,12 +17,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.MapMode
+import com.example.dnm_beacon.ui.viewmodel.AppMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(mapViewModel: MapViewModel) {
     var showSheet by remember { mutableStateOf(true) }
     val currentFloor by mapViewModel.currentFloor
+    val currentAppMode by mapViewModel.appMode
     
     LaunchedEffect(Unit) {
         mapViewModel.setMapMode(MapMode.NORMAL)
@@ -45,26 +47,45 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            // Auto mode/search toggle
+            // Auto mode/Explore mode toggle
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color.White,
                 shadowElevation = 4.dp,
-                modifier = Modifier
-                    .height(40.dp)
+                modifier = Modifier.height(40.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
-                        onClick = {},
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA726)),
+                        onClick = { 
+                            if (currentAppMode == AppMode.EXPLORE) {
+                                mapViewModel.setAppMode(AppMode.AUTO)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (currentAppMode == AppMode.AUTO) Color(0xFFFFA726) else Color.Transparent,
+                            contentColor = if (currentAppMode == AppMode.AUTO) Color.White else Color(0xFFFFA726)
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                         modifier = Modifier.height(40.dp)
                     ) {
-                        Text("Tự động", color = Color.White)
+                        Text(
+                            if (currentAppMode == AppMode.AUTO) "Tự động" else "Khám phá",
+                            color = if (currentAppMode == AppMode.AUTO) Color.White else Color(0xFFFFA726)
+                        )
                     }
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.Search, contentDescription = "Search")
+                    IconButton(
+                        onClick = { 
+                            if (currentAppMode == AppMode.AUTO) {
+                                mapViewModel.setAppMode(AppMode.EXPLORE)
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.Search, 
+                            contentDescription = "Switch to Explore Mode",
+                            tint = if (currentAppMode == AppMode.EXPLORE) Color(0xFFFFA726) else Color.Gray
+                        )
                     }
                 }
             }

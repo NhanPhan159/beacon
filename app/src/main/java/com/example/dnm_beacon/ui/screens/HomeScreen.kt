@@ -1,6 +1,7 @@
 package com.example.dnm_beacon.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,9 +19,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.example.dnm_beacon.ui.viewmodel.MapViewModel
+import com.example.dnm_beacon.ui.viewmodel.AppMode
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(
+    navController: NavController,
+    mapViewModel: MapViewModel,
+    onNavigateToMap: () -> Unit
+) {
     Box(
         Modifier
             .fillMaxSize()
@@ -48,7 +56,16 @@ fun HomeScreen() {
                 Card(
                     Modifier
                         .weight(1f)
-                        .padding(end = 4.dp),
+                        .padding(end = 4.dp)
+                        .clickable {
+                            mapViewModel.setAppMode(AppMode.AUTO)
+                            onNavigateToMap()
+                            navController.navigate("map") {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE9E1))
                 ) {
                     Column(Modifier.padding(16.dp)) {
@@ -60,12 +77,21 @@ fun HomeScreen() {
                 Card(
                     Modifier
                         .weight(1f)
-                        .padding(start = 4.dp),
+                        .padding(start = 4.dp)
+                        .clickable {
+                            mapViewModel.setAppMode(AppMode.EXPLORE)
+                            onNavigateToMap()
+                            navController.navigate("map") {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF3FB))
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Icon(Icons.Default.Place, contentDescription = null, tint = Color(0xFF42A5F5))
-                        Text("Manual Mode", fontWeight = FontWeight.Bold)
+                        Text("Explore Mode", fontWeight = FontWeight.Bold)
                         Text("Khám phá theo cách của bạn.", fontSize = 13.sp, color = Color.Gray)
                     }
                 }

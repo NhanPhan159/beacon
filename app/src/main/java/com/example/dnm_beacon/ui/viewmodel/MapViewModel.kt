@@ -13,7 +13,16 @@ enum class MapMode {
     GUIDANCE    // Guidance mode with tour overlay
 }
 
+enum class AppMode {
+    AUTO,       // Auto mode - Audio follows user steps
+    EXPLORE     // Manual/Explore mode - User explores at their own pace
+}
+
 class MapViewModel : ViewModel() {
+    
+    // App mode state (Global state for Auto/Explore)
+    private val _appMode = mutableStateOf(AppMode.AUTO)
+    val appMode: State<AppMode> = _appMode
     
     // Map mode state
     private val _mapMode = mutableStateOf(MapMode.NORMAL)
@@ -44,6 +53,14 @@ class MapViewModel : ViewModel() {
     // Floor image visibility state
     private val _isFloorImageVisible = mutableStateOf(true)
     val isFloorImageVisible: State<Boolean> = _isFloorImageVisible
+    
+    fun setAppMode(mode: AppMode) {
+        _appMode.value = mode
+    }
+    
+    fun toggleAppMode() {
+        _appMode.value = if (_appMode.value == AppMode.AUTO) AppMode.EXPLORE else AppMode.AUTO
+    }
     
     fun setMapMode(mode: MapMode) {
         _mapMode.value = mode
