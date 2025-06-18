@@ -12,6 +12,8 @@ import com.mapbox.maps.extension.compose.MapEffect
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.map.FloorImageSource
 import com.example.dnm_beacon.ui.map.MapConstants
+import com.mapbox.maps.extension.compose.rememberMapState
+import com.mapbox.maps.plugin.gestures.generated.GesturesSettings
 
 @Composable
 fun MapComponent(
@@ -51,8 +53,14 @@ fun MapComponent(
         MapboxMap(
             modifier = modifier.fillMaxSize(),
             mapViewportState = mapViewportState,
+            mapState = rememberMapState{
+                gesturesSettings = GesturesSettings { rotateEnabled = false }
+            },
+            attribution = {},
+            logo = {},
+            scaleBar = {},
             style = {
-                MapStyle(style = "mapbox://styles/mapbox/light-v11")
+                MapStyle(style = MapConstants.MAP_STYLE_EMPTY)
             },
             onMapClickListener = { point ->
                 // Handle map clicks if needed

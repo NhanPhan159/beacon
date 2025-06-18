@@ -30,6 +30,10 @@ import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.Section
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.example.dnm_beacon.localization.stringResource
+import com.example.dnm_beacon.constants.LanguageConstants
+import com.example.dnm_beacon.state.LanguageState
+import com.example.dnm_beacon.utils.VoiceUtils
 
 @Composable
 fun HomeScreen(
@@ -74,13 +78,13 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
             
             Text(
-                "Chào mừng bạn đến với Bảo tàng Đà Nẵng",
+                stringResource("welcome_message"),
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Hãy chọn chế độ phù hợp với phong cách trải nghiệm của bạn – hệ thống sẽ đồng hành cùng bạn trên mọi bước đường.",
+                stringResource("experience_description"),
                 fontSize = 15.sp,
                 color = Color.Gray
             )
@@ -103,8 +107,8 @@ fun HomeScreen(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFFFA726))
-                        Text("Auto Mode", fontWeight = FontWeight.Bold)
-                        Text("Âm thanh theo từng bước chân.", fontSize = 13.sp, color = Color.Gray)
+                        Text(stringResource("auto_mode"), fontWeight = FontWeight.Bold)
+                        Text(stringResource("auto_mode_desc"), fontSize = 13.sp, color = Color.Gray)
                     }
                 }
                 Card(
@@ -124,34 +128,20 @@ fun HomeScreen(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Icon(Icons.Default.Place, contentDescription = null, tint = Color(0xFF42A5F5))
-                        Text("Explore Mode", fontWeight = FontWeight.Bold)
-                        Text("Khám phá theo cách của bạn.", fontSize = 13.sp, color = Color.Gray)
+                        Text(stringResource("explore_mode"), fontWeight = FontWeight.Bold)
+                        Text(stringResource("explore_mode_desc"), fontSize = 13.sp, color = Color.Gray)
                     }
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Text("Giọng thuyết minh", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(stringResource("voice_narration"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth()) {
-                val tabs = listOf("Quảng Nam", "Miền Bắc", "Miền Trung")
-                var selectedTab by remember { mutableStateOf(1) }
-                tabs.forEachIndexed { i, tab ->
-                    Button(
-                        onClick = { selectedTab = i },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selectedTab == i) Color(0xFFFFA726) else Color(0xFFF5F5F5),
-                            contentColor = if (selectedTab == i) Color.White else Color.Black
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 2.dp)
-                    ) {
-                        Text(tab)
-                    }
-                }
-            }
+            
+            // Vietnamese language variant selector
+            VietnameseVariantSelector()
+            
             Spacer(Modifier.height(24.dp))
-            Text("Không gian", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(stringResource("spaces"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Spacer(Modifier.height(8.dp))
             
             // Display sections from database
@@ -169,14 +159,14 @@ fun HomeScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                "📄 Chưa có dữ liệu",
+                                stringResource("no_data"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color.Gray
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Vui lòng đồng bộ dữ liệu trước",
+                                stringResource("please_sync"),
                                 fontSize = 12.sp,
                                 color = Color.Gray
                             )
@@ -205,6 +195,85 @@ fun HomeScreen(
                 isSecretModalVisible = false
             }
         )
+    }
+}
+
+@Composable
+private fun VietnameseVariantSelector() {
+    val currentLanguage = LanguageState.selectedLanguage
+    val currentVoiceAccent = LanguageState.selectedVoiceAccent
+    val vietnameseVariants = LanguageConstants.getVietnameseVariants()
+    
+    // Only show Vietnamese accent selector if Vietnamese is selected
+    if (currentLanguage.code != "vi") {
+        return
+    }
+    
+    // Ensure Northern accent is set when Vietnamese is selected but no accent is set
+    LaunchedEffect(currentLanguage.code) {
+        if (currentLanguage.code == "vi" && currentVoiceAccent == null) {
+            LanguageState.setVoiceAccentByCode("vi-north")
+        }
+    }
+    
+    Column {
+        // Show current selected accent info
+        val accentToShow = currentVoiceAccent ?: LanguageConstants.getVoiceAccent("vi-north")
+        if (accentToShow != null) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E5F5)),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "🎤 ${accentToShow.displayName} - ${accentToShow.description}",
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        color = Color(0xFF7B1FA2)
+                    )
+                }
+            }
+        }
+        
+        // Vietnamese variant buttons
+        Row(Modifier.fillMaxWidth()) {
+            vietnameseVariants.forEachIndexed { index, variant ->
+                val isSelected = (currentVoiceAccent?.languageCode == variant.code) || 
+                               (currentVoiceAccent == null && variant.code == "vi-north")
+                
+                Button(
+                    onClick = { 
+                        LanguageState.setVoiceAccentByCode(variant.code)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isSelected) Color(0xFFFFA726) else Color(0xFFF5F5F5),
+                        contentColor = if (isSelected) Color.White else Color.Black
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 2.dp),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = when (variant.code) {
+                            "vi-south" -> "Quảng Nam"
+                            "vi-north" -> "Miền Bắc"
+                            "vi-central" -> "Miền Trung"
+                            "vi-human" -> "Chuẩn"
+                            else -> variant.name
+                        },
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -7,6 +7,25 @@ object MapConstants {
     const val INITIAL_ZOOM = 18.0
     const val MIN_ZOOM = 16.0
     const val MAX_ZOOM = 20.0
+    const val MAP_STYLE_EMPTY = """{
+        "version": 8,
+        "name": "Empty",
+        "metadata": {
+            "mapbox:autocomposite": true,
+            "mapbox:type": "template"
+        },
+        "glyphs": "mapbox://fonts/mapbox/{fontstack}/{range}.pbf",
+        "sources": {},
+        "layers": [
+        {
+            "id": "background",
+            "type": "background",
+            "paint": {
+            "background-color": "#ffffff"
+        }
+        }
+        ]
+    }"""
     
     // Museum center point
     val museumCenter = Point.fromLngLat(105.8342, 21.0278)

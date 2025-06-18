@@ -19,6 +19,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.dnm_beacon.localization.stringResource
 
 @Composable
 fun SecretTapHeader(
@@ -87,34 +88,43 @@ fun SecretTapHeader(
                 vertical = if (isSecretMode) 12.dp else 8.dp
             )
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Main title
-            Text(
-                text = "DA NANG\nMUSEUM",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isSecretMode) {
-                    Color(0xFF1976D2) // Blue when in secret mode
-                } else {
-                    Color(0xFF333333)
-                },
-                textAlign = TextAlign.Center,
-                lineHeight = 28.sp
-            )
-            
-            // Secret mode indicator
-            if (isSecretMode) {
-                Spacer(modifier = Modifier.height(4.dp))
+            // Main title section
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Main title
                 Text(
-                    text = "• • ${if (tapCount >= 2) "•" else "◦"}",
-                    fontSize = 12.sp,
-                    color = Color(0xFF1976D2),
-                    textAlign = TextAlign.Center
+                    text = stringResource("museum_name"),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSecretMode) {
+                        Color(0xFF1976D2) // Blue when in secret mode
+                    } else {
+                        Color(0xFF333333)
+                    },
+                    textAlign = TextAlign.Center,
+                    lineHeight = 28.sp
                 )
+                
+                // Secret mode indicator
+                if (isSecretMode) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "• • ${if (tapCount >= 2) "•" else "◦"}",
+                        fontSize = 12.sp,
+                        color = Color(0xFF1976D2),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
+            
+            // Language selector
+            LanguageSelector()
         }
     }
 }
