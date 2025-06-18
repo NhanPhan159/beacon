@@ -33,7 +33,8 @@ import com.google.gson.JsonObject
 import com.example.dnm_beacon.localization.stringResource
 import com.example.dnm_beacon.constants.LanguageConstants
 import com.example.dnm_beacon.state.LanguageState
-import com.example.dnm_beacon.utils.VoiceUtils
+import com.example.dnm_beacon.state.rememberLanguageState
+import com.example.dnm_beacon.state.rememberVoiceAccentState
 
 @Composable
 fun HomeScreen(
@@ -133,10 +134,7 @@ fun HomeScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Text(stringResource("voice_narration"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(Modifier.height(8.dp))
-            
+
             // Vietnamese language variant selector
             VietnameseVariantSelector()
             
@@ -217,6 +215,10 @@ private fun VietnameseVariantSelector() {
     }
     
     Column {
+        Spacer(Modifier.height(24.dp))
+        Text(stringResource("voice_narration"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Spacer(Modifier.height(8.dp))
+
         // Show current selected accent info
         val accentToShow = currentVoiceAccent ?: LanguageConstants.getVoiceAccent("vi-north")
         if (accentToShow != null) {
@@ -280,6 +282,13 @@ private fun VietnameseVariantSelector() {
 @Composable
 private fun SectionCard(section: Section) {
     val gson = remember { Gson() }
+    val currentLanguage = rememberLanguageState()
+    val currentVoiceAccent = rememberVoiceAccentState()
+    val langCode = if (currentLanguage.code == "vi") {
+        currentVoiceAccent?.languageCode ?: "vi-north"
+    } else {
+        currentLanguage.code
+    }
     
     // Parse localized data to get title
     val localizedData = try {
@@ -288,11 +297,11 @@ private fun SectionCard(section: Section) {
         null
     }
     
-    val title = localizedData?.get("vi")?.asJsonObject?.get("name")?.asString 
+    val title = localizedData?.get(langCode)?.asJsonObject?.get("name")?.asString
         ?: localizedData?.get("en")?.asJsonObject?.get("name")?.asString 
         ?: "Section ${section.id}"
     
-    val description = localizedData?.get("vi")?.asJsonObject?.get("description")?.asString 
+    val description = localizedData?.get(langCode)?.asJsonObject?.get("description")?.asString 
         ?: localizedData?.get("en")?.asJsonObject?.get("description")?.asString 
         ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})"
     
