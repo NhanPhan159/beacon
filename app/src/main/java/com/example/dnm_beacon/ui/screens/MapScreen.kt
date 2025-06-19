@@ -1,6 +1,5 @@
 package com.example.dnm_beacon.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dnm_beacon.ui.components.StoryListBottomSheet
+import com.example.dnm_beacon.ui.components.BottomSheetSnapPoint
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.AppMode
@@ -22,15 +23,26 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(mapViewModel: MapViewModel) {
-    var showSheet by remember { mutableStateOf(true) }
+    var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
     val currentFloor by mapViewModel.currentFloor
     val currentAppMode by mapViewModel.appMode
-    
+    var skipPartiallyExpanded by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         mapViewModel.setMapMode(MapMode.NORMAL)
     }
 
+    // Function to cycle through snap points
+    fun cycleSnapPoint() {
+        currentSnapPoint = when (currentSnapPoint) {
+            BottomSheetSnapPoint.EXPANDED -> BottomSheetSnapPoint.MINIMIZED
+            BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.EXPANDED  
+            BottomSheetSnapPoint.MINIMIZED -> BottomSheetSnapPoint.MEDIUM
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
+        // Top controls
         Row(
             Modifier
                 .fillMaxWidth()
@@ -96,7 +108,9 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 shadowElevation = 4.dp,
                 modifier = Modifier.size(36.dp)
             ) {
-                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color(0xFFFFA726), modifier = Modifier.padding(6.dp))
+                IconButton(onClick = { cycleSnapPoint() }) {
+                    Icon(Icons.Default.Menu, contentDescription = "Cycle Sheet Size", tint = Color(0xFFFFA726), modifier = Modifier.padding(6.dp))
+                }
             }
         }
 
@@ -104,7 +118,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
         Column(
             Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp, top = 100.dp),
+                .padding(end = 16.dp, top = 60.dp),
             horizontalAlignment = Alignment.End
         ) {
             Surface(
@@ -171,63 +185,14 @@ fun MapScreen(mapViewModel: MapViewModel) {
             )
         }
 
-        // Bottom sheet for story list
-        if (showSheet) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = Color.White,
-                shadowElevation = 12.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(320.dp)
-            ) {
-                Column(Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally)) {
-                        Box(
-                            Modifier
-                                .width(40.dp)
-                                .height(4.dp)
-                                .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("Danh sách câu chuyện", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(Modifier.height(12.dp))
-                    // Placeholder story list
-                    StoryListItem(title = "Bức tường ảnh", duration = "2 phút 27 giây", subtitle = "Mở đầu")
-                    StoryListItem(title = "Thiên nhiên", duration = "2 phút 27 giây", subtitle = "Thiên nhiên và Con người")
-                }
-            }
+        // Bottom sheet for story list - positioned at the bottom
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            StoryListBottomSheet(
+                currentSnapPoint = currentSnapPoint,
+                onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
+            )
         }
     }
 }
-
-@Composable
-fun StoryListItem(title: String, duration: String, subtitle: String) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF5F5F5),
-        shadowElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(duration, fontSize = 12.sp, color = Color.Gray)
-                    Spacer(Modifier.width(8.dp))
-                    Text(subtitle, fontSize = 12.sp, color = Color(0xFFFFA726))
-                }
-            }
-        }
-    }
-} 
