@@ -26,7 +26,6 @@ fun MapScreen(mapViewModel: MapViewModel) {
     var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
     val currentFloor by mapViewModel.currentFloor
     val currentAppMode by mapViewModel.appMode
-    var skipPartiallyExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         mapViewModel.setMapMode(MapMode.NORMAL)
@@ -36,7 +35,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
     fun cycleSnapPoint() {
         currentSnapPoint = when (currentSnapPoint) {
             BottomSheetSnapPoint.EXPANDED -> BottomSheetSnapPoint.MINIMIZED
-            BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.EXPANDED  
+            BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.MINIMIZED  
             BottomSheetSnapPoint.MINIMIZED -> BottomSheetSnapPoint.MEDIUM
         }
     }
@@ -118,7 +117,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
         Column(
             Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp, top = 60.dp),
+                .padding(end = 16.dp, bottom = 100.dp),
             horizontalAlignment = Alignment.End
         ) {
             Surface(
@@ -191,7 +190,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
         ) {
             StoryListBottomSheet(
                 currentSnapPoint = currentSnapPoint,
-                onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
+                onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint }
             )
         }
     }

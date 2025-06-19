@@ -3,6 +3,8 @@ package com.example.dnm_beacon.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -12,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -20,7 +23,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 
 enum class BottomSheetSnapPoint(val percentage: Float) {
-    MINIMIZED(0.20f),    // 20%
+    MINIMIZED(0.25f),    // 25%
     MEDIUM(0.40f),       // 40%
     EXPANDED(0.80f)      // 80%
 }
@@ -29,73 +32,115 @@ enum class BottomSheetSnapPoint(val percentage: Float) {
 @Composable
 fun StoryListBottomSheet(
     currentSnapPoint: BottomSheetSnapPoint,
-    onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
+    onSnapPointChange: (BottomSheetSnapPoint) -> Unit
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val screenHeight = with(density) { configuration.screenHeightDp.dp }
     
-    // Track if we're currently dragging
-    var isDragging by remember { mutableStateOf(false) }
-    var dragHeight by remember { mutableStateOf(0.dp) }
+    // Pre-calculate snap heights to avoid repeated calculations
+    val snapHeights = remember(screenHeight) {
+        mapOf(
+            BottomSheetSnapPoint.MINIMIZED to screenHeight * BottomSheetSnapPoint.MINIMIZED.percentage,
+            BottomSheetSnapPoint.MEDIUM to screenHeight * BottomSheetSnapPoint.MEDIUM.percentage,
+            BottomSheetSnapPoint.EXPANDED to screenHeight * BottomSheetSnapPoint.EXPANDED.percentage
+        )
+    }
     
-    // Calculate target height based on snap point
-    val targetHeight = screenHeight * currentSnapPoint.percentage
+    // Track dragging state and absolute height during drag
+    var isDragging by remember { mutableStateOf(false) }
+    var dragHeight by remember { mutableStateOf(snapHeights[currentSnapPoint]!!) }
+
+    // Use drag height when dragging, snap height when not
+    val currentHeight = if (isDragging) dragHeight else snapHeights[currentSnapPoint]!!
+    
+    // Update drag height when snap point changes externally (from button)
+    LaunchedEffect(currentSnapPoint) {
+        if (!isDragging) {
+            dragHeight = snapHeights[currentSnapPoint]!!
+        }
+    }
+    
+    // Use animation only when not dragging
     val animatedHeight by animateDpAsState(
-        targetValue = if (isDragging) dragHeight else targetHeight,
+        targetValue = currentHeight,
+        animationSpec = if (isDragging) tween(0) else tween(300),
         label = "sheet_height"
     )
     
-    // Find closest snap point
-    fun findClosestSnapPoint(currentHeight: Dp): BottomSheetSnapPoint {
-        val heightPx = with(density) { currentHeight.toPx() }
-        val screenHeightPx = with(density) { screenHeight.toPx() }
-        val percentage = heightPx / screenHeightPx
-        
-        return when {
-            abs(percentage - BottomSheetSnapPoint.MINIMIZED.percentage) < 0.1f -> BottomSheetSnapPoint.MINIMIZED
-            abs(percentage - BottomSheetSnapPoint.MEDIUM.percentage) < 0.15f -> BottomSheetSnapPoint.MEDIUM
-            else -> BottomSheetSnapPoint.EXPANDED
+    LaunchedEffect(isDragging, currentHeight, animatedHeight, dragHeight) {
+        println("DEBUG: isDragging=$isDragging, currentHeight=$currentHeight, animatedHeight=$animatedHeight, dragHeight=$dragHeight")
+    }
+
+    // Optimized snap point calculation - find truly closest point
+    val findClosestSnapPoint = remember(density) {
+        { height: Dp ->
+            val heightPx = with(density) { height.toPx() }
+            val minHeightPx = with(density) { snapHeights[BottomSheetSnapPoint.MINIMIZED]!!.toPx() }
+            val mediumHeightPx = with(density) { snapHeights[BottomSheetSnapPoint.MEDIUM]!!.toPx() }
+            val expandedHeightPx = with(density) { snapHeights[BottomSheetSnapPoint.EXPANDED]!!.toPx() }
+            
+            val minDistance = kotlin.math.abs(heightPx - minHeightPx)
+            val mediumDistance = kotlin.math.abs(heightPx - mediumHeightPx)
+            val expandedDistance = kotlin.math.abs(heightPx - expandedHeightPx)
+            
+            when {
+                minDistance <= mediumDistance && minDistance <= expandedDistance -> BottomSheetSnapPoint.MINIMIZED
+                mediumDistance <= expandedDistance -> BottomSheetSnapPoint.MEDIUM
+                else -> BottomSheetSnapPoint.EXPANDED
+            }
         }
+    }
+
+    // Sample story data
+    val storyItems = remember {
+        listOf(
+            Triple("Bức tường ảnh", "2 phút 27 giây", "Mở đầu"),
+            Triple("Thiên nhiên", "2 phút 27 giây", "Thiên nhiên và Con người"),
+            Triple("Lịch sử", "3 phút 15 giây", "Câu chuyện lịch sử"),
+            Triple("Văn hóa", "2 phút 45 giây", "Di sản văn hóa"),
+            Triple("Nghệ thuật", "4 phút 10 giây", "Tác phẩm nghệ thuật"),
+            Triple("Khảo cổ", "3 phút 30 giây", "Khám phá khảo cổ"),
+            Triple("Truyền thống", "2 phút 55 giây", "Giá trị truyền thống"),
+            Triple("Hiện đại", "3 phút 20 giây", "Thời đại hiện đại")
+        )
     }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(animatedHeight)
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = {
-                        isDragging = true
-                        dragHeight = targetHeight
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        // Snap to closest snap point when drag ends
-                        val closestSnapPoint = findClosestSnapPoint(dragHeight)
-                        onSnapPointChange(closestSnapPoint)
-                    }
-                ) { _, dragAmount ->
-                    if (isDragging) {
-                        // Calculate new height during drag
-                        val currentHeightPx = with(density) { dragHeight.toPx() }
-                        val newHeightPx = currentHeightPx - dragAmount.y
-                        val newHeight = with(density) { newHeightPx.toDp() }
-                        
-                        // Constrain between min and max snap points
-                        val minHeight = screenHeight * BottomSheetSnapPoint.MINIMIZED.percentage
-                        val maxHeight = screenHeight * BottomSheetSnapPoint.EXPANDED.percentage
-                        dragHeight = newHeight.coerceIn(minHeight, maxHeight)
-                    }
-                }
-            },
+            .height(animatedHeight),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp
     ) {
-        Column(Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp)) {
-            // Drag handle
-            Box(Modifier.align(Alignment.CenterHorizontally)) {
+        Column {
+            // Drag handle - optimized for performance
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 16.dp, bottom = 8.dp)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = {
+                                isDragging = true
+                            },
+                            onDragEnd = {
+                                // Find closest snap point and update
+                                val closestSnapPoint = findClosestSnapPoint(dragHeight)
+                                isDragging = false
+                                onSnapPointChange(closestSnapPoint)
+                            }
+                        ) { _, dragAmount ->
+                            // Convert drag amount to dp using proper density context
+                            val dragDelta = with(density) { dragAmount.y.toDp() }
+                            dragHeight = (dragHeight - dragDelta).coerceIn(
+                                snapHeights[BottomSheetSnapPoint.MINIMIZED]!!,
+                                snapHeights[BottomSheetSnapPoint.EXPANDED]!!
+                            )
+                        }
+                    }
+            ) {
                 Box(
                     Modifier
                         .width(40.dp)
@@ -103,33 +148,51 @@ fun StoryListBottomSheet(
                         .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Danh sách câu chuyện", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(Modifier.height(12.dp))
             
-            // Show different content based on snap point (use current snap point, not drag height)
-            when (currentSnapPoint) {
-                BottomSheetSnapPoint.MINIMIZED -> {
-                    // Just show title and first story
-                    StoryListItem(title = "Bức tường ảnh", duration = "2 phút 27 giây", subtitle = "Mở đầu")
-                }
-                BottomSheetSnapPoint.MEDIUM -> {
-                    // Show both stories
-                    StoryListItem(title = "Bức tường ảnh", duration = "2 phút 27 giây", subtitle = "Mở đầu")
-                    StoryListItem(title = "Thiên nhiên", duration = "2 phút 27 giây", subtitle = "Thiên nhiên và Con người")
-                }
-                BottomSheetSnapPoint.EXPANDED -> {
-                    // Show all content including controls
-                    StoryListItem(title = "Bức tường ảnh", duration = "2 phút 27 giây", subtitle = "Mở đầu")
-                    StoryListItem(title = "Thiên nhiên", duration = "2 phút 27 giây", subtitle = "Thiên nhiên và Con người")
-                    
-                    Spacer(Modifier.height(16.dp))
+            // Header - stable composable
+            Text(
+                "Danh sách câu chuyện", 
+                fontWeight = FontWeight.Bold, 
+                fontSize = 16.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            
+            Spacer(Modifier.height(8.dp))
+            
+            // Scrollable content with optimized item count
+            val itemsToShow = remember(currentSnapPoint) {
+                when (currentSnapPoint) {
+                    BottomSheetSnapPoint.MINIMIZED -> 1
+                    BottomSheetSnapPoint.MEDIUM -> 3
+                    BottomSheetSnapPoint.EXPANDED -> storyItems.size
                 }
             }
+            
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(
+                    items = storyItems.take(itemsToShow),
+                    key = { (title, _, _) -> title } // Add key for better performance
+                ) { (title, duration, subtitle) ->
+                    StoryListItem(
+                        title = title,
+                        duration = duration,
+                        subtitle = subtitle
+                    )
+                }
+            }
+            
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
+// Optimized StoryListItem with stable parameters
 @Composable
 fun StoryListItem(title: String, duration: String, subtitle: String) {
     Surface(
@@ -140,7 +203,10 @@ fun StoryListItem(title: String, duration: String, subtitle: String) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 Modifier
                     .size(48.dp)
@@ -148,11 +214,22 @@ fun StoryListItem(title: String, duration: String, subtitle: String) {
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold)
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(duration, fontSize = 12.sp, color = Color.Gray)
+                    Text(
+                        text = duration,
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text(subtitle, fontSize = 12.sp, color = Color(0xFFFFA726))
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = Color(0xFFFFA726)
+                    )
                 }
             }
         }
