@@ -15,7 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.ui.components.StoryListBottomSheet
-import com.example.dnm_beacon.ui.components.BottomSheetSnapPoint
+import com.example.dnm_beacon.ui.components.bottomsheet.BottomSheetSnapPoint
+import com.example.dnm_beacon.ui.components.bottomsheet.BottomSheetContent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.AppMode
@@ -24,6 +25,7 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 @Composable
 fun MapScreen(mapViewModel: MapViewModel) {
     var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
+    var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
     val currentFloor by mapViewModel.currentFloor
     val currentAppMode by mapViewModel.appMode
 
@@ -38,6 +40,19 @@ fun MapScreen(mapViewModel: MapViewModel) {
             BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.MINIMIZED  
             BottomSheetSnapPoint.MINIMIZED -> BottomSheetSnapPoint.MEDIUM
         }
+    }
+    
+    // Function to toggle between story list and playlist
+    fun toggleToPlaylist() {
+        contentType = BottomSheetContent.PLAYLIST
+        currentSnapPoint = BottomSheetSnapPoint.MEDIUM
+    }
+    
+    // Function to toggle back to story list (for menu button)
+    fun toggleToStoryList() {
+        contentType = BottomSheetContent.STORY_LIST
+        currentSnapPoint = BottomSheetSnapPoint.MEDIUM
+        // Keep current snap point
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -107,8 +122,21 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 shadowElevation = 4.dp,
                 modifier = Modifier.size(36.dp)
             ) {
-                IconButton(onClick = { cycleSnapPoint() }) {
-                    Icon(Icons.Default.Menu, contentDescription = "Cycle Sheet Size", tint = Color(0xFFFFA726), modifier = Modifier.padding(6.dp))
+                IconButton(
+                    onClick = { 
+                        if (contentType == BottomSheetContent.PLAYLIST) {
+                            toggleToStoryList()
+                        } else {
+                            cycleSnapPoint()
+                        }
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.Menu, 
+                        contentDescription = if (contentType == BottomSheetContent.PLAYLIST) "Back to Story List" else "Cycle Sheet Size", 
+                        tint = Color(0xFFFFA726), 
+                        modifier = Modifier.padding(6.dp)
+                    )
                 }
             }
         }
@@ -149,7 +177,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 shadowElevation = 4.dp,
                 modifier = Modifier.size(44.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                IconButton(onClick = { toggleToPlaylist() }) {
                     Text("▶", color = Color(0xFFFFA726), fontSize = 20.sp)
                 }
             }
@@ -184,13 +212,15 @@ fun MapScreen(mapViewModel: MapViewModel) {
             )
         }
 
-        // Bottom sheet for story list - positioned at the bottom
+        // Bottom sheet for story list/playlist - positioned at the bottom
         Box(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             StoryListBottomSheet(
                 currentSnapPoint = currentSnapPoint,
-                onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint }
+                onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
+                contentType = contentType,
+                onContentTypeChange = { newContentType -> contentType = newContentType }
             )
         }
     }

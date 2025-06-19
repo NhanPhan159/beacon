@@ -20,19 +20,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
-import kotlin.math.abs
-
-enum class BottomSheetSnapPoint(val percentage: Float) {
-    MINIMIZED(0.25f),    // 25%
-    MEDIUM(0.40f),       // 40%
-    EXPANDED(0.80f)      // 80%
-}
+import com.example.dnm_beacon.ui.components.bottomsheet.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoryListBottomSheet(
     currentSnapPoint: BottomSheetSnapPoint,
-    onSnapPointChange: (BottomSheetSnapPoint) -> Unit
+    onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
+    contentType: BottomSheetContent = BottomSheetContent.STORY_LIST,
+    onContentTypeChange: (BottomSheetContent) -> Unit = {}
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -50,7 +46,7 @@ fun StoryListBottomSheet(
     // Track dragging state and absolute height during drag
     var isDragging by remember { mutableStateOf(false) }
     var dragHeight by remember { mutableStateOf(snapHeights[currentSnapPoint]!!) }
-
+    
     // Use drag height when dragging, snap height when not
     val currentHeight = if (isDragging) dragHeight else snapHeights[currentSnapPoint]!!
     
@@ -68,10 +64,6 @@ fun StoryListBottomSheet(
         label = "sheet_height"
     )
     
-    LaunchedEffect(isDragging, currentHeight, animatedHeight, dragHeight) {
-        println("DEBUG: isDragging=$isDragging, currentHeight=$currentHeight, animatedHeight=$animatedHeight, dragHeight=$dragHeight")
-    }
-
     // Optimized snap point calculation - find truly closest point
     val findClosestSnapPoint = remember(density) {
         { height: Dp ->
@@ -103,6 +95,14 @@ fun StoryListBottomSheet(
             Triple("Khảo cổ", "3 phút 30 giây", "Khám phá khảo cổ"),
             Triple("Truyền thống", "2 phút 55 giây", "Giá trị truyền thống"),
             Triple("Hiện đại", "3 phút 20 giây", "Thời đại hiện đại")
+        )
+    }
+
+    // Sample playlist data
+    val playlistItems = remember {
+        listOf(
+            PlaylistItem("6. Địa chất khoáng sản", "Dạng phát", "0:40 / 2:27", 0.30f, true),
+            PlaylistItem("7. Đà Nẵng thời tiền - sơ sử", "Dạng chờ", "0:00 / 2:27", 0.0f, false)
         )
     }
 
@@ -151,7 +151,10 @@ fun StoryListBottomSheet(
             
             // Header - stable composable
             Text(
-                "Danh sách câu chuyện", 
+                text = when (contentType) {
+                    BottomSheetContent.STORY_LIST -> "Danh sách câu chuyện"
+                    BottomSheetContent.PLAYLIST -> "Danh sách phát"
+                },
                 fontWeight = FontWeight.Bold, 
                 fontSize = 16.sp,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -160,14 +163,6 @@ fun StoryListBottomSheet(
             Spacer(Modifier.height(8.dp))
             
             // Scrollable content with optimized item count
-            val itemsToShow = remember(currentSnapPoint) {
-                when (currentSnapPoint) {
-                    BottomSheetSnapPoint.MINIMIZED -> 1
-                    BottomSheetSnapPoint.MEDIUM -> 3
-                    BottomSheetSnapPoint.EXPANDED -> storyItems.size
-                }
-            }
-            
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -175,63 +170,49 @@ fun StoryListBottomSheet(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                items(
-                    items = storyItems.take(itemsToShow),
-                    key = { (title, _, _) -> title } // Add key for better performance
-                ) { (title, duration, subtitle) ->
-                    StoryListItem(
-                        title = title,
-                        duration = duration,
-                        subtitle = subtitle
-                    )
+                when (contentType) {
+                    BottomSheetContent.STORY_LIST -> {
+                        val itemsToShow = when (currentSnapPoint) {
+                            BottomSheetSnapPoint.MINIMIZED -> 1
+                            BottomSheetSnapPoint.MEDIUM -> 3
+                            BottomSheetSnapPoint.EXPANDED -> storyItems.size
+                        }
+                        
+                        items(
+                            items = storyItems.take(itemsToShow),
+                            key = { (title, _, _) -> title }
+                        ) { (title, duration, subtitle) ->
+                            StoryListItem(
+                                title = title,
+                                duration = duration,
+                                subtitle = subtitle
+                            )
+                        }
+                    }
+                    
+                    BottomSheetContent.PLAYLIST -> {
+                        val itemsToShow = when (currentSnapPoint) {
+                            BottomSheetSnapPoint.MINIMIZED -> 1
+                            BottomSheetSnapPoint.MEDIUM -> 2
+                            BottomSheetSnapPoint.EXPANDED -> playlistItems.size
+                        }
+                        
+                        items(
+                            items = playlistItems.take(itemsToShow),
+                            key = { it.title }
+                        ) { item ->
+                            PlaylistItemView(
+                                item = item,
+                                onPlayPause = { /* Handle play/pause */ },
+                                onNext = { /* Handle next */ },
+                                onPrevious = { /* Handle previous */ }
+                            )
+                        }
+                    }
                 }
             }
             
             Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-// Optimized StoryListItem with stable parameters
-@Composable
-fun StoryListItem(title: String, duration: String, subtitle: String) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF5F5F5),
-        shadowElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = duration,
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = 12.sp,
-                        color = Color(0xFFFFA726)
-                    )
-                }
-            }
         }
     }
 } 
