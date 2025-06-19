@@ -128,6 +128,111 @@ object Strings {
             "de" to "DA NANG\nMUSEUM",
             "es" to "MUSEO DE\nDA NANG",
             "th" to "พิพิธภัณฑ์\nดานัง"
+        ),
+        
+        // MapScreen UI strings
+        "auto_mode_short" to mapOf(
+            "vi" to "Tự động",
+            "en" to "Auto",
+            "ja" to "オート",
+            "ko" to "자동",
+            "zh" to "自动",
+            "fr" to "Auto",
+            "de" to "Auto",
+            "es" to "Auto",
+            "th" to "อัตโนมัติ"
+        ),
+        "explore_mode_short" to mapOf(
+            "vi" to "Khám phá",
+            "en" to "Explore",
+            "ja" to "探索",
+            "ko" to "탐색",
+            "zh" to "探索",
+            "fr" to "Explorer",
+            "de" to "Erkunden",
+            "es" to "Explorar",
+            "th" to "สำรวจ"
+        ),
+        "switch_to_explore_mode" to mapOf(
+            "vi" to "Chuyển sang chế độ khám phá",
+            "en" to "Switch to Explore Mode",
+            "ja" to "探索モードに切り替え",
+            "ko" to "탐색 모드로 전환",
+            "zh" to "切换到探索模式",
+            "fr" to "Passer en mode exploration",
+            "de" to "Zum Erkundungsmodus wechseln",
+            "es" to "Cambiar a modo exploración",
+            "th" to "เปลี่ยนเป็นโหมดสำรวจ"
+        ),
+        "back_to_story_list" to mapOf(
+            "vi" to "Về danh sách câu chuyện",
+            "en" to "Back to Story List",
+            "ja" to "ストーリーリストに戻る",
+            "ko" to "스토리 목록으로 돌아가기",
+            "zh" to "返回故事列表",
+            "fr" to "Retour à la liste des histoires",
+            "de" to "Zurück zur Story-Liste",
+            "es" to "Volver a la lista de historias",
+            "th" to "กลับไปที่รายการเรื่องราว"
+        ),
+        "cycle_sheet_size" to mapOf(
+            "vi" to "Thay đổi kích thước bảng",
+            "en" to "Cycle Sheet Size",
+            "ja" to "シートサイズを変更",
+            "ko" to "시트 크기 변경",
+            "zh" to "切换表格大小",
+            "fr" to "Changer la taille de la feuille",
+            "de" to "Blattgröße ändern",
+            "es" to "Cambiar tamaño de hoja",
+            "th" to "เปลี่ยนขนาดแผ่น"
+        ),
+        
+        // Bottom sheet titles
+        "story_list_title" to mapOf(
+            "vi" to "Danh sách câu chuyện",
+            "en" to "Story List",
+            "ja" to "ストーリーリスト",
+            "ko" to "스토리 목록",
+            "zh" to "故事列表",
+            "fr" to "Liste des histoires",
+            "de" to "Story-Liste",
+            "es" to "Lista de historias",
+            "th" to "รายการเรื่องราว"
+        ),
+        "playlist_title" to mapOf(
+            "vi" to "Danh sách phát",
+            "en" to "Playlist",
+            "ja" to "プレイリスト",
+            "ko" to "재생목록",
+            "zh" to "播放列表",
+            "fr" to "Liste de lecture",
+            "de" to "Wiedergabeliste",
+            "es" to "Lista de reproducción",
+            "th" to "เพลย์ลิสต์"
+        ),
+        
+        // Playlist status (UI elements only)
+        "playlist_status_playing" to mapOf(
+            "vi" to "Đang phát",
+            "en" to "Playing",
+            "ja" to "再生中",
+            "ko" to "재생 중",
+            "zh" to "正在播放",
+            "fr" to "En cours",
+            "de" to "Wird abgespielt",
+            "es" to "Reproduciendo",
+            "th" to "กำลังเล่น"
+        ),
+        "playlist_status_waiting" to mapOf(
+            "vi" to "Chờ",
+            "en" to "Waiting",
+            "ja" to "待機中",
+            "ko" to "대기 중",
+            "zh" to "等待中",
+            "fr" to "En attente",
+            "de" to "Wartend",
+            "es" to "Esperando",
+            "th" to "รอ"
         )
     )
     

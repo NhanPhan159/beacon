@@ -6,9 +6,9 @@ import androidx.annotation.DrawableRes
  * Represents different floors in the museum
  */
 enum class Floor(val displayName: String, val level: Int) {
-    GROUND_FLOOR("Ground Floor", 0),
-    FIRST_FLOOR("1st Floor", 1),
-    SECOND_FLOOR("2nd Floor", 2)
+    GROUND_FLOOR("Ground Floor", 1),
+    FIRST_FLOOR("1st Floor", 2),
+    SECOND_FLOOR("2nd Floor", 3)
 }
 
 /**

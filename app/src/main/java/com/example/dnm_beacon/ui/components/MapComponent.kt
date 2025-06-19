@@ -11,13 +11,18 @@ import com.mapbox.maps.extension.compose.style.MapStyle
 import com.mapbox.maps.extension.compose.MapEffect
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.map.FloorImageSource
+import com.example.dnm_beacon.ui.map.PeripheralMarkerSource
 import com.example.dnm_beacon.ui.map.MapConstants
+import com.example.dnm_beacon.sync.database.Peripheral
 import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.plugin.gestures.generated.GesturesSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MapComponent(
     mapViewModel: MapViewModel,
+    syncViewModel: com.example.dnm_beacon.sync.SyncViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -28,7 +33,18 @@ fun MapComponent(
     val isFloorImageVisible by mapViewModel.isFloorImageVisible
     
     val floorImageSource = remember { FloorImageSource(context) }
+    val peripheralMarkerSource = remember { PeripheralMarkerSource(context) }
     var isMapInitialized by remember { mutableStateOf(false) }
+    
+    // Track peripherals for current floor
+    var currentFloorPeripherals by remember { mutableStateOf<List<Peripheral>>(emptyList()) }
+    
+    // Load peripherals for current floor
+    LaunchedEffect(currentFloor) {
+        currentFloorPeripherals = withContext(Dispatchers.IO) {
+            syncViewModel.getPeripheralsByFloor(currentFloor.level)
+        }
+    }
     
     val mapViewportState = rememberMapViewportState {
         setCameraOptions {
@@ -88,6 +104,13 @@ fun MapComponent(
                     // Add initial floor image overlay
                     floorImageSource.addFloorImageToMap(mapboxMap, currentFloorData)
                     
+                    // Add initial peripheral markers
+                    peripheralMarkerSource.addPeripheralMarkersToMap(
+                        mapboxMap, 
+                        currentFloorPeripherals, 
+                        currentFloorData
+                    )
+                    
                     isMapInitialized = true
                 }
             }
@@ -96,6 +119,17 @@ fun MapComponent(
             MapEffect(currentFloor) { mapView ->
                 if (isMapInitialized) {
                     floorImageSource.switchFloor(mapView.mapboxMap, currentFloorData)
+                }
+            }
+            
+            // React to peripheral changes
+            MapEffect(currentFloorPeripherals, currentFloorData) { mapView ->
+                if (isMapInitialized) {
+                    peripheralMarkerSource.updatePeripheralMarkers(
+                        mapView.mapboxMap, 
+                        currentFloorPeripherals, 
+                        currentFloorData
+                    )
                 }
             }
             

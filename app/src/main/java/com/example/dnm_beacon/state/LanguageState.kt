@@ -76,4 +76,12 @@ fun rememberLanguageState(): Language {
 @Composable
 fun rememberVoiceAccentState(): VoiceAccent? {
     return LanguageState.selectedVoiceAccent
-} 
+}
+
+@Composable
+fun rememberLanguageCode(): String {
+    if (LanguageState.isVietnameseSelected()) {
+        return LanguageState.selectedVoiceAccent?.languageCode ?: "vi-north"
+    }
+    return LanguageState.selectedLanguage.code
+}

@@ -33,8 +33,7 @@ import com.google.gson.JsonObject
 import com.example.dnm_beacon.localization.stringResource
 import com.example.dnm_beacon.constants.LanguageConstants
 import com.example.dnm_beacon.state.LanguageState
-import com.example.dnm_beacon.state.rememberLanguageState
-import com.example.dnm_beacon.state.rememberVoiceAccentState
+import com.example.dnm_beacon.state.rememberLanguageCode
 
 @Composable
 fun HomeScreen(
@@ -282,13 +281,7 @@ private fun VietnameseVariantSelector() {
 @Composable
 private fun SectionCard(section: Section) {
     val gson = remember { Gson() }
-    val currentLanguage = rememberLanguageState()
-    val currentVoiceAccent = rememberVoiceAccentState()
-    val langCode = if (currentLanguage.code == "vi") {
-        currentVoiceAccent?.languageCode ?: "vi-north"
-    } else {
-        currentLanguage.code
-    }
+    val langCode = rememberLanguageCode()
     
     // Parse localized data to get title
     val localizedData = try {

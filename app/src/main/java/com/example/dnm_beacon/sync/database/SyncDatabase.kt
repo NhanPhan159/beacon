@@ -67,10 +67,17 @@ data class AppConfig(
 @Dao
 interface PeripheralDao {
     @Query("SELECT * FROM peripherals")
-    fun getAllPeripherals(): Flow<List<Peripheral>>
+    fun getAllPeripherals(): List<Peripheral>
     
     @Query("SELECT * FROM peripherals WHERE mac_address = :macAddress")
     suspend fun getPeripheralByMac(macAddress: String): Peripheral?
+    
+    @Query("""
+        SELECT p.* FROM peripherals p 
+        INNER JOIN sections s ON p.section_id = s.id 
+        WHERE s.floor = :floor
+    """)
+    suspend fun getPeripheralsByFloor(floor: Int): List<Peripheral>
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPeripherals(peripherals: List<Peripheral>)

@@ -15,6 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.ui.components.StoryListBottomSheet
+import com.example.dnm_beacon.localization.stringResource
+import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.components.bottomsheet.BottomSheetSnapPoint
 import com.example.dnm_beacon.ui.components.bottomsheet.BottomSheetContent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
@@ -23,7 +25,7 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(mapViewModel: MapViewModel) {
+fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
     var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
     var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
     val currentFloor by mapViewModel.currentFloor
@@ -96,7 +98,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
                         modifier = Modifier.height(40.dp)
                     ) {
                         Text(
-                            if (currentAppMode == AppMode.AUTO) "Tự động" else "Khám phá",
+                            if (currentAppMode == AppMode.AUTO) stringResource("auto_mode_short") else stringResource("explore_mode_short"),
                             color = if (currentAppMode == AppMode.AUTO) Color.White else Color(0xFFFFA726)
                         )
                     }
@@ -109,7 +111,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
                     ) {
                         Icon(
                             Icons.Default.Search, 
-                            contentDescription = "Switch to Explore Mode",
+                            contentDescription = stringResource("switch_to_explore_mode"),
                             tint = if (currentAppMode == AppMode.EXPLORE) Color(0xFFFFA726) else Color.Gray
                         )
                     }
@@ -133,7 +135,7 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 ) {
                     Icon(
                         Icons.Default.Menu, 
-                        contentDescription = if (contentType == BottomSheetContent.PLAYLIST) "Back to Story List" else "Cycle Sheet Size", 
+                        contentDescription = if (contentType == BottomSheetContent.PLAYLIST) stringResource("back_to_story_list") else stringResource("cycle_sheet_size"), 
                         tint = Color(0xFFFFA726), 
                         modifier = Modifier.padding(6.dp)
                     )
@@ -177,7 +179,10 @@ fun MapScreen(mapViewModel: MapViewModel) {
                 shadowElevation = 4.dp,
                 modifier = Modifier.size(44.dp)
             ) {
-                IconButton(onClick = { toggleToPlaylist() }) {
+                IconButton(
+                    onClick = { toggleToPlaylist() },
+                    modifier = Modifier.fillMaxSize()
+                ) {
                     Text("▶", color = Color(0xFFFFA726), fontSize = 20.sp)
                 }
             }
@@ -217,10 +222,12 @@ fun MapScreen(mapViewModel: MapViewModel) {
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             StoryListBottomSheet(
+                syncViewModel = syncViewModel,
                 currentSnapPoint = currentSnapPoint,
                 onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
                 contentType = contentType,
-                onContentTypeChange = { newContentType -> contentType = newContentType }
+                onContentTypeChange = { newContentType -> contentType = newContentType },
+                currentFloor = currentFloor
             )
         }
     }

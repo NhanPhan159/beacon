@@ -241,6 +241,12 @@ class SyncRepository(
         database.peripheralDao().getPeripheralByMac(macAddress)
 
     /**
+     * Get peripherals by floor
+     */
+    suspend fun getPeripheralsByFloor(floor: Int) = 
+        database.peripheralDao().getPeripheralsByFloor(floor)
+
+    /**
      * Get all sections
      */
     suspend fun getAllSections() = database.sectionDao().getAllSections()

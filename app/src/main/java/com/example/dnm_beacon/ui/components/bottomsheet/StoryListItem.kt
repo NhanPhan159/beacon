@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.sp
 fun StoryListItem(
     title: String,
     duration: String,
-    subtitle: String
+    sectionName: String
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -49,7 +49,7 @@ fun StoryListItem(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = subtitle,
+                        text = sectionName,
                         fontSize = 12.sp,
                         color = Color(0xFFFFA726)
                     )

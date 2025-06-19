@@ -83,6 +83,12 @@ class SyncViewModel(
         syncRepository.getPeripheralByMac(macAddress)
 
     /**
+     * Get peripherals by floor (for story list filtering)
+     */
+    suspend fun getPeripheralsByFloor(floor: Int) = 
+        syncRepository.getPeripheralsByFloor(floor)
+
+    /**
      * Get all sections
      */
     suspend fun getAllSections() = syncRepository.getAllSections()

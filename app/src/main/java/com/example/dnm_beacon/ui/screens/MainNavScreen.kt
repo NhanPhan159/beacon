@@ -35,6 +35,7 @@ fun MainNavScreen() {
     Box(Modifier.fillMaxSize()) {
         MapComponent(
             mapViewModel = mapViewModel,
+            syncViewModel = syncViewModel,
             modifier = Modifier.fillMaxSize()
         )
         
@@ -52,7 +53,7 @@ fun MainNavScreen() {
                 )
             }
             composable("map") { 
-                MapScreen(mapViewModel = mapViewModel)
+                MapScreen(mapViewModel = mapViewModel, syncViewModel = syncViewModel)
             }
             composable("guide") { 
                 GuideScreen(mapViewModel = mapViewModel)
