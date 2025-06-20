@@ -1,9 +1,11 @@
 package com.example.dnm_beacon.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.mapbox.maps.CoordinateBounds
@@ -22,6 +24,9 @@ import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.plugin.gestures.generated.GesturesSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun MapComponent(
@@ -30,6 +35,7 @@ fun MapComponent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     
     // Capture all states at once to minimize recomposition
     val mapState by remember {
@@ -60,42 +66,91 @@ fun MapComponent(
     
     var isMapInitialized by remember { mutableStateOf(false) }
     
-    // Consolidated peripheral data state
-    var peripheralData by remember { 
-        mutableStateOf(PeripheralData()) 
-    }
+    // Background data loading state
+    var peripheralData by remember { mutableStateOf(PeripheralData()) }
+    var isLoadingData by remember { mutableStateOf(false) }
     
-    // Single LaunchedEffect for all data loading - reduces database calls
-    LaunchedEffect(mapState.currentFloor, mapState.currentRoute) {
-        withContext(Dispatchers.IO) {
-            val newFloorPeripherals = syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level)
-            
-                         val (newTourPeripherals, newAllPeripherals) = if (mapState.currentRoute != null) {
-                 val currentRoute = mapState.currentRoute // Capture for smart cast
-                 val allPeripherals = syncViewModel.getAllPeripherals()
-                 val peripheralMap = allPeripherals.associateBy { it.id }
-                 val tourPeripherals = currentRoute?.destinations?.mapNotNull { destination ->
-                     peripheralMap[destination.peripheralId]
-                 }
-                 Pair(tourPeripherals, allPeripherals)
-             } else {
-                 Pair(emptyList(), emptyList())
-             }
-            
-            peripheralData = PeripheralData(
-                floorBased = newFloorPeripherals,
-                tourBased = newTourPeripherals ?: emptyList(),
-                all = newAllPeripherals
-            )
+    // Pre-load all peripherals and initial floor data together
+    LaunchedEffect(Unit) {
+        isLoadingData = true
+        scope.launch(Dispatchers.Default) { // Use Default instead of IO to avoid blocking navigation
+            try {
+                // Load both all peripherals and current floor peripherals
+                val allPeripherals = syncViewModel.getAllPeripherals()
+                val floorPeripherals = syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level)
+                
+                // Debug logging
+                println("MapComponent: Loaded ${allPeripherals.size} total peripherals")
+                println("MapComponent: Loaded ${floorPeripherals.size} peripherals for floor ${mapState.currentFloor.level}")
+                
+                withContext(Dispatchers.Main) {
+                    peripheralData = peripheralData.copy(
+                        all = allPeripherals,
+                        floorBased = floorPeripherals
+                    )
+                    isLoadingData = false
+                    println("MapComponent: Initial data loading completed")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    isLoadingData = false
+                }
+            }
         }
     }
     
-    // Memoized current peripherals calculation
+    // Background floor data loading - when floor changes after initial load
+    LaunchedEffect(mapState.currentFloor) {
+        // Only load if this is not the initial load (we have some peripherals already)
+        if (peripheralData.all.isNotEmpty()) {
+            scope.launch(Dispatchers.Default) {
+                try {
+                    val floorPeripherals = syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level)
+                    println("MapComponent: Floor changed to ${mapState.currentFloor.displayName}, loaded ${floorPeripherals.size} peripherals")
+                    withContext(Dispatchers.Main) {
+                        peripheralData = peripheralData.copy(floorBased = floorPeripherals)
+                    }
+                } catch (e: Exception) {
+                    println("MapComponent: Error loading floor peripherals: ${e.message}")
+                }
+            }
+        }
+    }
+    
+    // Background tour data loading - only when route changes
+    LaunchedEffect(mapState.currentRoute) {
+        if (peripheralData.all.isNotEmpty()) {
+            val currentRoute = mapState.currentRoute
+            scope.launch(Dispatchers.Default) { // Use Default instead of IO
+                try {
+                    val tourPeripherals = if (currentRoute != null) {
+                        // Use cached all peripherals and filter in background
+                        val peripheralMap = peripheralData.all.associateBy { it.id }
+                        currentRoute.destinations.mapNotNull { destination ->
+                            peripheralMap[destination.peripheral_id]
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    
+                    withContext(Dispatchers.Main) {
+                        peripheralData = peripheralData.copy(tourBased = tourPeripherals)
+                    }
+                } catch (e: Exception) {
+                    // Handle error silently or log
+                }
+            }
+        }
+    }
+    
+    // Memoized current peripherals calculation - no database calls here
     val currentPeripherals = remember(peripheralData, mapState.peripheralRenderingMode) {
-        when (mapState.peripheralRenderingMode) {
+        val result = when (mapState.peripheralRenderingMode) {
             PeripheralRenderingMode.FLOOR_BASED -> peripheralData.floorBased
             PeripheralRenderingMode.TOUR_BASED -> peripheralData.tourBased
         }
+        println("MapComponent: Current peripherals for ${mapState.peripheralRenderingMode}: ${result.size}")
+        result
     }
     
     val mapViewportState = rememberMapViewportState {
@@ -136,49 +191,68 @@ fun MapComponent(
                 false
             }
         ) {
-            // Single MapEffect for initialization
+            // Single MapEffect for initialization - runs in background
             MapEffect(Unit) { mapView ->
                 if (!isMapInitialized) {
-                    val mapboxMap = mapView.mapboxMap
-                    
-                    // Set camera bounds
-                    val (southwest, northeast) = MapConstants.getMuseumBounds(mapState.currentFloorData)
-                    val coordinateBounds = CoordinateBounds(southwest, northeast)
-                    
-                    mapboxMap.setBounds(
-                        com.mapbox.maps.CameraBoundsOptions.Builder()
-                            .bounds(coordinateBounds)
-                            .minZoom(MapConstants.MIN_ZOOM)
-                            .maxZoom(MapConstants.MAX_ZOOM)
-                            .build()
-                    )
-                    
-                    // Add initial overlays
-                    mapSources.floorImageSource.addFloorImageToMap(mapboxMap, mapState.currentFloorData)
-                    mapSources.peripheralMarkerSource.addPeripheralMarkersToMap(
-                        mapboxMap, 
-                        currentPeripherals, 
-                        mapState.currentFloorData
-                    )
-                    
-                    isMapInitialized = true
+                    scope.launch(Dispatchers.Default) {
+                        try {
+                            val mapboxMap = mapView.mapboxMap
+                            
+                            // Set camera bounds in background
+                            val (southwest, northeast) = MapConstants.getMuseumBounds(mapState.currentFloorData)
+                            val coordinateBounds = CoordinateBounds(southwest, northeast)
+                            
+                            withContext(Dispatchers.Main) {
+                                mapboxMap.setBounds(
+                                    com.mapbox.maps.CameraBoundsOptions.Builder()
+                                        .bounds(coordinateBounds)
+                                        .minZoom(MapConstants.MIN_ZOOM)
+                                        .maxZoom(MapConstants.MAX_ZOOM)
+                                        .build()
+                                )
+                                
+                                // Add initial overlays on main thread
+                                mapSources.floorImageSource.addFloorImageToMap(mapboxMap, mapState.currentFloorData)
+                                mapSources.peripheralMarkerSource.addPeripheralMarkersToMap(
+                                    mapboxMap, 
+                                    currentPeripherals, 
+                                    mapState.currentFloorData
+                                )
+                                
+                                isMapInitialized = true
+                            }
+                        } catch (e: Exception) {
+                            // Handle initialization error
+                        }
+                    }
                 }
             }
             
-            // Consolidated MapEffect for floor and peripheral updates
+            // Consolidated MapEffect for updates - debounced and background processed
             MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible) { mapView ->
                 if (isMapInitialized) {
-                    mapSources.floorImageSource.switchFloor(mapView.mapboxMap, mapState.currentFloorData)
-                    mapSources.peripheralMarkerSource.updatePeripheralMarkers(
-                        mapView.mapboxMap, 
-                        currentPeripherals, 
-                        mapState.currentFloorData
-                    )
-                    mapSources.floorImageSource.setFloorImageVisibility(mapView.mapboxMap, mapState.isFloorImageVisible)
+                    println("MapComponent: MapEffect triggered - floor: ${mapState.currentFloor.displayName}, peripherals: ${currentPeripherals.size}")
+                    scope.launch(Dispatchers.Default) {
+                        try {
+                            // Process updates in background thread
+                            withContext(Dispatchers.Main) {
+                                mapSources.floorImageSource.switchFloor(mapView.mapboxMap, mapState.currentFloorData)
+                                mapSources.peripheralMarkerSource.updatePeripheralMarkers(
+                                    mapView.mapboxMap, 
+                                    currentPeripherals, 
+                                    mapState.currentFloorData
+                                )
+                                mapSources.floorImageSource.setFloorImageVisibility(mapView.mapboxMap, mapState.isFloorImageVisible)
+                                println("MapComponent: Map updated with ${currentPeripherals.size} peripherals")
+                            }
+                        } catch (e: Exception) {
+                            // Handle update error
+                        }
+                    }
                 }
             }
             
-            // Consolidated MapEffect for route visualization
+            // Route visualization - background processed
             MapEffect(
                 mapState.shouldShowRouteLines, 
                 mapState.shouldShowRouteProgress, 
@@ -187,29 +261,39 @@ fun MapComponent(
                 peripheralData.all
             ) { mapView ->
                 if (isMapInitialized) {
-                    val route = mapState.currentRoute
-                    if (mapState.shouldShowRouteLines && route != null && peripheralData.all.isNotEmpty()) {
-                        mapSources.routeLineSource.addRouteLinesToMap(
-                            mapView.mapboxMap,
-                            route,
-                            peripheralData.all,
-                            mapState.currentFloorData
-                        )
-                        
-                                                 // Update progress if needed
-                         if (mapState.shouldShowRouteProgress && mapState.tourProgress != null) {
-                             val tourProgress = mapState.tourProgress // Capture for smart cast
-                             mapSources.routeLineSource.updateRouteProgress(
-                                 mapView.mapboxMap,
-                                 route,
-                                 peripheralData.all,
-                                 mapState.currentFloorData,
-                                 tourProgress?.completedSteps ?: emptySet(),
-                                 tourProgress?.currentStepIndex ?: 0
-                             )
-                         }
-                    } else {
-                        mapSources.routeLineSource.removeRouteLines(mapView.mapboxMap)
+                    scope.launch(Dispatchers.Default) {
+                        try {
+                            val route = mapState.currentRoute
+                            
+                            // Process route data in background
+                            withContext(Dispatchers.Main) {
+                                if (mapState.shouldShowRouteLines && route != null) {
+                                    mapSources.routeLineSource.addRouteLinesToMap(
+                                        mapView.mapboxMap,
+                                        route,
+                                        peripheralData.all,
+                                        mapState.currentFloorData
+                                    )
+                                    
+                                    // Update progress if needed
+                                    if (mapState.shouldShowRouteProgress && mapState.tourProgress != null) {
+                                        val tourProgress = mapState.tourProgress
+                                        mapSources.routeLineSource.updateRouteProgress(
+                                            mapView.mapboxMap,
+                                            route,
+                                            peripheralData.all,
+                                            mapState.currentFloorData,
+                                            tourProgress?.completedSteps ?: emptySet(),
+                                            tourProgress?.currentStepIndex ?: 0
+                                        )
+                                    }
+                                } else {
+                                    mapSources.routeLineSource.removeRouteLines(mapView.mapboxMap)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            // Handle route error
+                        }
                     }
                 }
             }

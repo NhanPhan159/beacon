@@ -31,6 +31,11 @@ fun MainNavScreen() {
     val syncViewModel = remember { SyncViewModel(context) }
     
     val navItems = listOf("home", "map", "guide")
+    
+    // Pre-load map data in background when app starts
+    LaunchedEffect(syncViewModel) {
+        syncViewModel.preloadMapData()
+    }
 
     Box(Modifier.fillMaxSize()) {
         MapComponent(
