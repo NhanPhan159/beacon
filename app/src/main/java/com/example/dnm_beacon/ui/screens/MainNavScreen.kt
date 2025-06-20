@@ -31,11 +31,6 @@ fun MainNavScreen() {
     val syncViewModel = remember { SyncViewModel(context) }
     
     val navItems = listOf("home", "map", "guide")
-    
-    // Pre-load map data in background when app starts
-    LaunchedEffect(syncViewModel) {
-        syncViewModel.preloadMapData()
-    }
 
     Box(Modifier.fillMaxSize()) {
         MapComponent(
@@ -83,14 +78,9 @@ fun MainNavScreen() {
             ) {
                 BottomNavBar(
                     selected = selectedNav,
-                    onItemSelected = { index ->
-                        // If navigating to map (index 1), automatically stop any active tour
-                        if (index == 1) {
-                            mapViewModel.stopTour()
-                        }
-                        
-                        selectedNav = index
-                        navController.navigate(navItems[index]) {
+                    onItemSelected = { 
+                        selectedNav = it
+                        navController.navigate(navItems[it]) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
                             launchSingleTop = true
                             restoreState = true

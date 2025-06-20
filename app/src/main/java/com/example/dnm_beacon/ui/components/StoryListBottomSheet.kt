@@ -28,6 +28,7 @@ import com.example.dnm_beacon.ui.components.bottomsheet.*
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,11 +112,19 @@ fun StoryListBottomSheet(
     var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(syncViewModel, currentFloor) {
+        // Small delay to ensure navigation animation completes first
+        kotlinx.coroutines.delay(100)
+        
         isLoading = true
         try {
-            storyList = withContext(Dispatchers.IO) { 
+            // Load data completely in background without blocking
+            val peripherals = withContext(Dispatchers.IO) { 
                 syncViewModel.getPeripheralsByFloor(currentFloor.level) 
             }
+            storyList = peripherals
+        } catch (e: Exception) {
+            // Handle error gracefully
+            println("StoryListBottomSheet: Error loading peripherals: ${e.message}")
         } finally {
             isLoading = false
         }
@@ -245,14 +254,9 @@ fun StoryListBottomSheet(
                 when (contentType) {
                     BottomSheetContent.STORY_LIST -> {
                         if (isLoading) {
-                            // Show loading indicator
-                            item {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(color = Color(0xFFFFA726))
-                                }
+                            // Show 2 skeleton items instead of spinner
+                            items(2) { index ->
+                                StoryListItemSkeleton()
                             }
                         } else {
                             items(
