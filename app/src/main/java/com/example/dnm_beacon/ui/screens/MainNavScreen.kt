@@ -56,7 +56,7 @@ fun MainNavScreen() {
                 MapScreen(mapViewModel = mapViewModel, syncViewModel = syncViewModel)
             }
             composable("guide") { 
-                GuideScreen(mapViewModel = mapViewModel)
+                GuideScreen(mapViewModel = mapViewModel, syncViewModel = syncViewModel)
             }
         }
 
@@ -78,9 +78,14 @@ fun MainNavScreen() {
             ) {
                 BottomNavBar(
                     selected = selectedNav,
-                    onItemSelected = { 
-                        selectedNav = it
-                        navController.navigate(navItems[it]) {
+                    onItemSelected = { index ->
+                        // If navigating to map (index 1), automatically stop any active tour
+                        if (index == 1) {
+                            mapViewModel.stopTour()
+                        }
+                        
+                        selectedNav = index
+                        navController.navigate(navItems[index]) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
                             launchSingleTop = true
                             restoreState = true

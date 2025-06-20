@@ -11,6 +11,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import com.example.dnm_beacon.config.ApiConstants
+import com.example.dnm_beacon.models.TourRoute
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,6 +25,13 @@ class SyncViewModel(
     companion object {
         private const val TAG = "SyncViewModel"
     }
+
+    // Simple in-memory caches to reduce database calls
+    private var _cachedPeripherals: List<com.example.dnm_beacon.sync.database.Peripheral>? = null
+    private var _cachedRoutes: List<com.example.dnm_beacon.sync.database.Route>? = null
+    private var _cachedSections: List<com.example.dnm_beacon.sync.database.Section>? = null
+    private var _lastCacheTime = 0L
+    private val CACHE_DURATION = 30_000L // 30 seconds cache
 
     // Setup networking
     private val okHttpClient = OkHttpClient.Builder()
@@ -59,6 +67,7 @@ class SyncViewModel(
                 
                 result.onSuccess { syncResult ->
                     Log.i(TAG, "Sync completed: ${syncResult.changesApplied} changes applied")
+                    clearCache() // Clear cache after successful sync
                 }
                 
                 result.onFailure { error ->
@@ -74,7 +83,14 @@ class SyncViewModel(
     /**
      * Get all peripherals for UI
      */
-    fun getAllPeripherals() = syncRepository.getAllPeripherals()
+    suspend fun getAllPeripherals(): List<com.example.dnm_beacon.sync.database.Peripheral> {
+        val currentTime = System.currentTimeMillis()
+        if (_cachedPeripherals == null || (currentTime - _lastCacheTime) > CACHE_DURATION) {
+            _cachedPeripherals = syncRepository.getAllPeripherals()
+            _lastCacheTime = currentTime
+        }
+        return _cachedPeripherals!!
+    }
 
     /**
      * Get peripheral by MAC address (for beacon matching)
@@ -85,13 +101,31 @@ class SyncViewModel(
     /**
      * Get peripherals by floor (for story list filtering)
      */
-    suspend fun getPeripheralsByFloor(floor: Int) = 
-        syncRepository.getPeripheralsByFloor(floor)
+    suspend fun getPeripheralsByFloor(floor: Int): List<com.example.dnm_beacon.sync.database.Peripheral> {
+        return syncRepository.getPeripheralsByFloor(floor)
+    }
+
+    /**
+     * Get peripherals for a specific tour route
+     */
+    suspend fun getPeripheralsForRoute(route: TourRoute): List<com.example.dnm_beacon.sync.database.Peripheral> {
+        val allPeripherals = getAllPeripherals()
+        val peripheralMap = allPeripherals.associateBy { it.id }
+        
+        return route.destinations.mapNotNull { destination ->
+            peripheralMap[destination.peripheralId]
+        }
+    }
 
     /**
      * Get all sections
      */
-    suspend fun getAllSections() = syncRepository.getAllSections()
+    suspend fun getAllSections(): List<com.example.dnm_beacon.sync.database.Section> {
+        if (_cachedSections == null) {
+            _cachedSections = syncRepository.getAllSections()
+        }
+        return _cachedSections!!
+    }
 
     /**
      * Get sections by floor (for map display)
@@ -102,7 +136,12 @@ class SyncViewModel(
     /**
      * Get all routes (for navigation)
      */
-    suspend fun getAllRoutes() = syncRepository.getAllRoutes()
+    suspend fun getAllRoutes(): List<com.example.dnm_beacon.sync.database.Route> {
+        if (_cachedRoutes == null) {
+            _cachedRoutes = syncRepository.getAllRoutes()
+        }
+        return _cachedRoutes!!
+    }
 
     /**
      * Get artifacts for a peripheral (for content display)
@@ -123,5 +162,13 @@ class SyncViewModel(
                 Log.e(TAG, "Error during fresh sync", e)
             }
         }
+    }
+
+    // Clear cache when sync completes
+    private fun clearCache() {
+        _cachedPeripherals = null
+        _cachedRoutes = null
+        _cachedSections = null
+        _lastCacheTime = 0L
     }
 }

@@ -1,21 +1,44 @@
 package com.example.dnm_beacon.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.MapMode
+import com.example.dnm_beacon.ui.viewmodel.GuideState
+import com.example.dnm_beacon.sync.SyncViewModel
+import com.example.dnm_beacon.sync.database.Route
+import com.example.dnm_beacon.sync.database.Peripheral
+import com.example.dnm_beacon.models.TourRoute
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
-fun GuideScreen(mapViewModel: MapViewModel) {
+fun GuideScreen(
+    mapViewModel: MapViewModel,
+    syncViewModel: SyncViewModel
+) {
+    val guideState by mapViewModel.guideState
+    val currentRoute by mapViewModel.currentRoute
+    val tourProgress by mapViewModel.tourProgress
+    
     // Show map and set to guidance mode
     LaunchedEffect(Unit) {
         mapViewModel.setMapVisibility(true)
@@ -23,91 +46,478 @@ fun GuideScreen(mapViewModel: MapViewModel) {
     }
     
     Box(Modifier.fillMaxSize()) {
-        // Guidance overlay UI
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(16.dp)
-        ) {
-            // Guidance info card
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "Tour Guide Mode",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = Color(0xFFFFA726)
+        when (guideState) {
+            GuideState.ROUTE_SELECTION -> {
+                RouteSelectionView(
+                    syncViewModel = syncViewModel,
+                    onRouteSelected = { route ->
+                        mapViewModel.selectRoute(route)
+                    }
+                )
+            }
+            GuideState.PERIPHERAL_LIST -> {
+                currentRoute?.let { route ->
+                    PeripheralListView(
+                        route = route,
+                        syncViewModel = syncViewModel,
+                        onStartTour = {
+                            mapViewModel.startTour()
+                        },
+                        onBack = {
+                            mapViewModel.backToRouteSelection()
+                        }
                     )
-                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            GuideState.ACTIVE_TOUR -> {
+                currentRoute?.let { route ->
+                    tourProgress?.let { progress ->
+                        ActiveTourView(
+                            route = route,
+                            progress = progress,
+                            onNextStep = {
+                                mapViewModel.nextTourStep()
+                            },
+                            onPreviousStep = {
+                                mapViewModel.previousTourStep()
+                            },
+                            onStopTour = {
+                                mapViewModel.stopTour()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteSelectionView(
+    syncViewModel: SyncViewModel,
+    onRouteSelected: (TourRoute) -> Unit
+) {
+    var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    
+    LaunchedEffect(syncViewModel) {
+        isLoading = true
+        try {
+            routes = withContext(Dispatchers.IO) {
+                syncViewModel.getAllRoutes()
+            }
+        } finally {
+            isLoading = false
+        }
+    }
+    
+    Surface(
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        color = Color.White,
+        shadowElevation = 12.dp,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 100.dp)
+    ) {
+        Column(
+            Modifier.padding(16.dp)
+        ) {
+            Text(
+                "Select a Tour Route",
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = Color(0xFFFFA726)
+            )
+            
+            Spacer(Modifier.height(16.dp))
+            
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color(0xFFFFA726))
+                }
+            } else if (routes.isEmpty()) {
+                Box(
+                    Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        "Following the museum tour path. Next stop: Không gian Khánh Tiết",
-                        fontSize = 14.sp,
+                        "No routes available",
+                        fontSize = 16.sp,
                         color = Color.Gray
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(routes) { route ->
+                        RouteCard(
+                            route = route,
+                            onClick = {
+                                val tourRoute = TourRoute.fromDbRoute(route)
+                                onRouteSelected(tourRoute)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteCard(
+    route: Route,
+    onClick: () -> Unit
+) {
+    // Memoize destination count calculation to avoid repeated JSON parsing
+    val destinationCount = remember(route.destinations) {
+        try {
+            val gson = Gson()
+            val type = object : com.google.gson.reflect.TypeToken<List<Any>>() {}.type
+            val destinations = gson.fromJson<List<Any>>(route.destinations, type)
+            destinations?.size ?: 0
+        } catch (e: Exception) {
+            0
+        }
+    }
+    
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            Modifier.padding(16.dp)
+        ) {
+            Text(
+                text = route.name,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = Color.Black
+            )
+            
+            Spacer(Modifier.height(8.dp))
+            
+            Text(
+                text = "$destinationCount stops • Estimated 30-45 minutes",
+                fontSize = 14.sp,
+                color = Color.Gray
+            )
+            
+            Spacer(Modifier.height(12.dp))
+            
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = Color(0xFFFFA726),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "Museum guided tour",
+                    fontSize = 12.sp,
+                    color = Color(0xFFFFA726)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeripheralListView(
+    route: TourRoute,
+    syncViewModel: SyncViewModel,
+    onStartTour: () -> Unit,
+    onBack: () -> Unit
+) {
+    // Use state to hold both peripherals and loading state
+    var peripheralState by remember { 
+        mutableStateOf(PeripheralListState()) 
+    }
+    
+    // Single LaunchedEffect with optimized peripheral matching
+    LaunchedEffect(route) {
+        peripheralState = peripheralState.copy(isLoading = true)
+        try {
+            withContext(Dispatchers.IO) {
+                val allPeripherals = syncViewModel.getAllPeripherals()
+                val peripheralMap = allPeripherals.associateBy { it.id }
+                
+                val matchedPeripherals = route.destinations.mapNotNull { destination ->
+                    peripheralMap[destination.peripheral_id]
+                }
+                
+                peripheralState = PeripheralListState(
+                    peripherals = matchedPeripherals,
+                    isLoading = false
+                )
+            }
+        } catch (e: Exception) {
+            peripheralState = peripheralState.copy(isLoading = false)
+        }
+    }
+    
+    Surface(
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        color = Color.White,
+        shadowElevation = 12.dp,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 100.dp)
+    ) {
+        Column(
+            Modifier.padding(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.Default.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color(0xFFFFA726)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    route.name,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color(0xFFFFA726)
+                )
+            }
+            
+            Spacer(Modifier.height(16.dp))
+            
+            Text(
+                "Tour Stops (${peripheralState.peripherals.size})",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = Color.Black
+            )
+            
+            Spacer(Modifier.height(12.dp))
+            
+            if (peripheralState.isLoading) {
+                Box(
+                    Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color(0xFFFFA726))
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(peripheralState.peripherals.withIndex().toList()) { (index, peripheral) ->
+                        PeripheralCard(
+                            peripheral = peripheral,
+                            index = index + 1
+                        )
+                    }
+                }
+                
+                Spacer(Modifier.height(16.dp))
+                
+                Button(
+                    onClick = onStartTour,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA726)),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Start Tour",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
         }
-        
-        // Bottom guidance controls
-        Surface(
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            color = Color.White,
-            shadowElevation = 12.dp,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(200.dp)
+    }
+}
+
+// Data class to reduce state complexity
+private data class PeripheralListState(
+    val peripherals: List<Peripheral> = emptyList(),
+    val isLoading: Boolean = true
+)
+
+@Composable
+private fun PeripheralCard(
+    peripheral: Peripheral,
+    index: Int
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFFA726),
+                modifier = Modifier.size(32.dp)
             ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        "$index",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+            
+            Spacer(Modifier.width(12.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Current Tour Progress",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    text = peripheral.id,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = Color.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(12.dp))
-                
-                // Progress indicator
-                LinearProgressIndicator(
-                    progress = 0.3f,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp),
+                Text(
+                    text = "MAC: ${peripheral.macAddress}",
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveTourView(
+    route: TourRoute,
+    progress: com.example.dnm_beacon.models.TourProgress,
+    onNextStep: () -> Unit,
+    onPreviousStep: () -> Unit,
+    onStopTour: () -> Unit
+) {
+    // Top guidance info card
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Tour Guide Mode",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
                     color = Color(0xFFFFA726)
                 )
+                Spacer(Modifier.height(8.dp))
                 
-                Spacer(Modifier.height(12.dp))
-                Text("3 of 10 stops completed", fontSize = 14.sp, color = Color.Gray)
+                val currentDestination = if (progress.currentStepIndex < route.destinations.size) {
+                    route.destinations[progress.currentStepIndex]
+                } else null
                 
-                Spacer(Modifier.height(16.dp))
-                
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                Text(
+                    currentDestination?.let { "Next stop: ${it.peripheralId}" } ?: "Tour completed!",
+                    fontSize = 14.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+    }
+    
+    // Bottom tour controls
+    Surface(
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        color = Color.White,
+        shadowElevation = 12.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 400.dp)
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "Current Tour Progress",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            
+            // Progress indicator
+            LinearProgressIndicator(
+                progress = progress.progressPercentage,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp),
+                color = Color(0xFFFFA726)
+            )
+            
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "${progress.completedSteps.size} of ${route.totalSteps} stops completed",
+                fontSize = 14.sp,
+                color = Color.Gray
+            )
+            
+            Spacer(Modifier.height(16.dp))
+            
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = onPreviousStep,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F5)),
+                    modifier = Modifier.weight(1f),
+                    enabled = progress.currentStepIndex > 0
                 ) {
-                    Button(
-                        onClick = { /* Previous stop */ },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F5)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Previous", color = Color.Black)
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Button(
-                        onClick = { /* Next stop */ },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA726)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Next Stop", color = Color.White)
-                    }
+                    Text("Previous", color = Color.Black)
                 }
+                
+                Button(
+                    onClick = onNextStep,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA726)),
+                    modifier = Modifier.weight(1f),
+                    enabled = progress.currentStepIndex < route.totalSteps - 1
+                ) {
+                    Text("Next Stop", color = Color.White)
+                }
+            }
+            
+            Spacer(Modifier.height(12.dp))
+            
+            TextButton(
+                onClick = onStopTour,
+                colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)
+            ) {
+                Text("Stop Tour")
             }
         }
     }
