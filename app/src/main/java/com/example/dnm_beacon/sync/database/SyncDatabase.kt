@@ -91,6 +91,9 @@ data class ArtifactLocalization(
     @ColumnInfo(name = "language_code") val languageCode: String,
     val title: String,
     val description: String?,
+    @ColumnInfo(name = "description_audio_url") val descriptionAudioUrl: String?,
+    @ColumnInfo(name = "description_video_url") val descriptionVideoUrl: String?,
+    @ColumnInfo(name = "description_audio_duration") val descriptionAudioDuration: Int?, // in seconds
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
@@ -334,7 +337,7 @@ interface AppConfigDao {
         Route::class, 
         AppConfig::class
     ],
-    version = 5, // BUMPED VERSION for section welcoming fields and null-safe JSON processing
+    version = 6, // BUMPED VERSION for artifact localization audio/video fields
     exportSchema = false
 )
 abstract class SyncDatabase : RoomDatabase() {

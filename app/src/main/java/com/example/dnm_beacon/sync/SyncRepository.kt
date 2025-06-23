@@ -57,9 +57,9 @@ class SyncRepository(
                 val changesApplied = countChanges(syncResponse.changes)
                 
                 // Apply changes to database AND process localizations
-                applyChanges(syncResponse.changes)
-                
-                // Update last pulled timestamp
+            applyChanges(syncResponse.changes)
+
+            // Update last pulled timestamp
                 database.appConfigDao().setConfig(
                     AppConfig(SyncDatabase.LAST_PULLED_AT_KEY, syncResponse.timestamp.toString())
                 )
@@ -215,7 +215,7 @@ class SyncRepository(
         }
     }
 
-        /**
+    /**
      * NEW: Process peripheral localizations during sync (NO UI BLOCKING!)
      */
     private suspend fun processPeripheralLocalizations(peripherals: List<PeripheralData>) {
@@ -415,6 +415,9 @@ class SyncRepository(
                                 languageCode = actualLangCode,
                                 title = name ?: "",
                                 description = descriptionText,
+                                descriptionAudioUrl = descriptionAudioUrl,
+                                descriptionVideoUrl = descriptionVideoUrl,
+                                descriptionAudioDuration = audioDuration,
                                 createdAt = artifact.createdAt ?: System.currentTimeMillis(),
                                 updatedAt = artifact.updatedAt ?: System.currentTimeMillis()
                             )
