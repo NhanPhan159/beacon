@@ -69,6 +69,7 @@ fun MapComponent(
     
     // Background data loading state
     var peripheralData by remember { mutableStateOf(PeripheralData()) }
+    var isLoadingFloorData by remember { mutableStateOf(false) }
     
     // Pre-load all peripherals and initial floor data - completely non-blocking
     LaunchedEffect(Unit) {
@@ -99,21 +100,26 @@ fun MapComponent(
         // Return immediately without waiting for the coroutine to complete
     }
     
-    // Background floor data loading - when floor changes after initial load
+    // Background floor data loading - when floor changes
     LaunchedEffect(mapState.currentFloor) {
-        // Only load if this is not the initial load and we have some peripherals already
-        if (peripheralData.all.isNotEmpty()) {
-            // Fire and forget with small delay to not interfere with navigation
-            scope.launch(Dispatchers.IO) {
-                kotlinx.coroutines.delay(50) // Small delay to let navigation complete
-                
-                try {
-                    val floorPeripherals = syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level)
-                    withContext(Dispatchers.Main) {
-                        peripheralData = peripheralData.copy(floorBased = floorPeripherals)
-                    }
-                } catch (e: Exception) {
-                    println("MapComponent: Floor data loading error: ${e.message}")
+        // Immediately clear current floor data and set loading state
+        isLoadingFloorData = true
+        peripheralData = peripheralData.copy(floorBased = emptyList())
+        
+        // Fire and forget with small delay to not interfere with navigation
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(50) // Small delay to let navigation complete
+            
+            try {
+                val floorPeripherals = syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level)
+                withContext(Dispatchers.Main) {
+                    peripheralData = peripheralData.copy(floorBased = floorPeripherals)
+                    isLoadingFloorData = false
+                }
+            } catch (e: Exception) {
+                println("MapComponent: Floor data loading error: ${e.message}")
+                withContext(Dispatchers.Main) {
+                    isLoadingFloorData = false
                 }
             }
         }
@@ -148,12 +154,15 @@ fun MapComponent(
     }
     
     // Memoized current peripherals calculation - no database calls here
-    val currentPeripherals = remember(peripheralData, mapState.peripheralRenderingMode) {
+    val currentPeripherals = remember(peripheralData, mapState.peripheralRenderingMode, isLoadingFloorData) {
         val result = when (mapState.peripheralRenderingMode) {
-            PeripheralRenderingMode.FLOOR_BASED -> peripheralData.floorBased
+            PeripheralRenderingMode.FLOOR_BASED -> {
+                // Don't show any markers while loading floor data
+                if (isLoadingFloorData) emptyList() else peripheralData.floorBased
+            }
             PeripheralRenderingMode.TOUR_BASED -> peripheralData.tourBased
         }
-        println("MapComponent: Current peripherals for ${mapState.peripheralRenderingMode}: ${result.size}")
+        println("MapComponent: Current peripherals for ${mapState.peripheralRenderingMode}: ${result.size} (loading: $isLoadingFloorData)")
         result
     }
     
@@ -249,31 +258,46 @@ fun MapComponent(
                 }
             }
             
-            // Consolidated MapEffect for updates - completely deferred
-            MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible) { mapView ->
+            // Consolidated MapEffect for updates - immediate for peripheral clearing, deferred for other updates
+            MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible, isLoadingFloorData) { mapView ->
                 if (isMapInitialized) {
-                    // Fire and forget - don't block at all
-                    scope.launch(Dispatchers.Default) {
-                        // Small delay to ensure navigation completes first
-                        kotlinx.coroutines.delay(16) // One frame delay
-                        
-                        try {
-                            withContext(Dispatchers.Main) {
-                                try {
-                                    mapSources.floorImageSource.switchFloor(mapView.mapboxMap, mapState.currentFloorData)
-                                    mapSources.peripheralMarkerSource.updatePeripheralMarkers(
-                                        mapView.mapboxMap, 
-                                        currentPeripherals, 
-                                        mapState.currentFloorData
-                                    )
-                                    mapSources.floorImageSource.setFloorImageVisibility(mapView.mapboxMap, mapState.isFloorImageVisible)
-                                } catch (e: Exception) {
-                                    // Silently handle update errors
-                                    println("MapComponent: Map update error: ${e.message}")
-                                }
+                    // If we're loading floor data, immediately clear markers
+                    if (isLoadingFloorData) {
+                        scope.launch(Dispatchers.Main) {
+                            try {
+                                mapSources.peripheralMarkerSource.updatePeripheralMarkers(
+                                    mapView.mapboxMap, 
+                                    emptyList(), // Clear markers immediately
+                                    mapState.currentFloorData
+                                )
+                            } catch (e: Exception) {
+                                println("MapComponent: Clear markers error: ${e.message}")
                             }
-                        } catch (e: Exception) {
-                            println("MapComponent: Background update error: ${e.message}")
+                        }
+                    } else {
+                        // Fire and forget for normal updates
+                        scope.launch(Dispatchers.Default) {
+                            // Small delay to ensure navigation completes first (only for non-clearing updates)
+                            kotlinx.coroutines.delay(16) // One frame delay
+                            
+                            try {
+                                withContext(Dispatchers.Main) {
+                                    try {
+                                        mapSources.floorImageSource.switchFloor(mapView.mapboxMap, mapState.currentFloorData)
+                                        mapSources.peripheralMarkerSource.updatePeripheralMarkers(
+                                            mapView.mapboxMap, 
+                                            currentPeripherals, 
+                                            mapState.currentFloorData
+                                        )
+                                        mapSources.floorImageSource.setFloorImageVisibility(mapView.mapboxMap, mapState.isFloorImageVisible)
+                                    } catch (e: Exception) {
+                                        // Silently handle update errors
+                                        println("MapComponent: Map update error: ${e.message}")
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                println("MapComponent: Background update error: ${e.message}")
+                            }
                         }
                     }
                 }
