@@ -73,6 +73,7 @@ data class RouteData(
     @SerializedName("destinations") val destinations: String? = null,
     @SerializedName("key") val key: String? = null,
     @SerializedName("value") val value: String? = null,
+    @SerializedName("localizedData") val localizedData: String? = null,
     @SerializedName("created_at") val createdAt: Long? = null,
     @SerializedName("updated_at") val updatedAt: Long? = null
 )
@@ -147,6 +148,7 @@ fun RouteData.toEntity(): com.example.dnm_beacon.sync.database.Route {
         destinations = destinations ?: "",
         key = key ?: "",
         value = value ?: "",
+        localizedData = localizedData ?: "",
         createdAt = createdAt ?: System.currentTimeMillis(),
         updatedAt = updatedAt ?: System.currentTimeMillis()
     )

@@ -23,12 +23,9 @@ import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.localization.stringResource
 import com.example.dnm_beacon.state.rememberLanguageCode
 import com.example.dnm_beacon.sync.SyncViewModel
-import com.example.dnm_beacon.sync.database.Peripheral
+import com.example.dnm_beacon.sync.database.PeripheralLocalization
 import com.example.dnm_beacon.ui.components.bottomsheet.*
-import com.google.gson.Gson
-import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,7 +38,6 @@ fun StoryListBottomSheet(
     onContentTypeChange: (BottomSheetContent) -> Unit = {},
     currentFloor: com.example.dnm_beacon.ui.map.Floor
 ) {
-    val gson = remember { Gson() }
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val screenHeight = with(density) { configuration.screenHeightDp.dp }
@@ -107,45 +103,29 @@ fun StoryListBottomSheet(
             }
         }
 
-    // Get peripherals from database filtered by current floor
-    var storyList by remember { mutableStateOf<List<Peripheral>>(emptyList()) }
+    // CRITICAL PERFORMANCE FIX: Use pre-processed localized data - NO MORE JSON PARSING!
+    var localizedStoryItems by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(syncViewModel, currentFloor) {
+    LaunchedEffect(syncViewModel, currentFloor, langCode) {
         // Small delay to ensure navigation animation completes first
         kotlinx.coroutines.delay(100)
         
         isLoading = true
         try {
-            // Load data completely in background without blocking
-            val peripherals = withContext(Dispatchers.IO) { 
-                syncViewModel.getPeripheralsByFloor(currentFloor.level) 
+            // Load pre-processed localized data - SUPER FAST, NO JSON PARSING!
+            // langCode now supports full Vietnamese accents: vi-south, vi-north, vi-central, vi-human
+            val localizedPeripherals = withContext(Dispatchers.IO) { 
+                syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode) 
             }
-            storyList = peripherals
+            localizedStoryItems = localizedPeripherals
+            println("StoryListBottomSheet: Loaded ${localizedPeripherals.size} items for language $langCode")
         } catch (e: Exception) {
             // Handle error gracefully
-            println("StoryListBottomSheet: Error loading peripherals: ${e.message}")
+            println("StoryListBottomSheet: Error loading localized peripherals: ${e.message}")
+            e.printStackTrace()
         } finally {
             isLoading = false
-        }
-    }
-
-        // Pre-parse localized story data for performance
-    val localizedStoryItems = remember(storyList, langCode, gson) {
-        storyList.map { peripheral ->
-            val localizedData = try {
-                gson.fromJson(peripheral.localizedData, JsonObject::class.java)
-                    ?.get(langCode)?.asJsonObject
-            } catch (e: Exception) {
-                null
-            }
-            
-            LocalizedStoryItem(
-                id = peripheral.id,
-                title = localizedData?.get("name")?.asString ?: "",
-                sectionName = localizedData?.get("sectionName")?.asString ?: "",
-                duration = "2 phút 27 giây" // Default duration
-            )
         }
     }
 
@@ -259,14 +239,15 @@ fun StoryListBottomSheet(
                                 StoryListItemSkeleton()
                             }
                         } else {
+                            // PERFORMANCE BOOST: Use pre-processed localized data directly!
                             items(
                                 items = localizedStoryItems.take(storyItemsToShow),
-                                key = { item -> item.id }
-                            ) { storyItem ->
+                                key = { item -> item.peripheralId }
+                            ) { localizedItem ->
                                 StoryListItem(
-                                    title = storyItem.title,
-                                    duration = storyItem.duration,
-                                    sectionName = storyItem.sectionName
+                                    title = localizedItem.name,
+                                    duration = localizedItem.duration ?: "2 phút 27 giây",
+                                    sectionName = localizedItem.sectionName
                                 )
                             }
                         }

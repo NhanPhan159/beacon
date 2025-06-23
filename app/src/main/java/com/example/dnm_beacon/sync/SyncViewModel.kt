@@ -35,8 +35,9 @@ class SyncViewModel(
     private var _lastCacheTime = 0L
     private val CACHE_DURATION = 30_000L // 30 seconds cache
     
-    // Map-specific caches for better performance
-    private val _floorPeripheralsCache = mutableMapOf<Int, List<com.example.dnm_beacon.sync.database.Peripheral>>()
+    // NEW: Localized data caches for ultra-fast access
+    private val _localizedPeripheralCache = mutableMapOf<String, List<com.example.dnm_beacon.sync.database.PeripheralLocalization>>()
+    private val _floorPeripheralsCache = mutableMapOf<String, List<com.example.dnm_beacon.sync.database.PeripheralLocalization>>()
     private var _isPreloading = false
 
     // Setup networking
@@ -72,8 +73,13 @@ class SyncViewModel(
                 _isPreloading = true
                 Log.i(TAG, "Pre-loading map data...")
                 
-                // Pre-load all peripherals
+                // Pre-load all peripherals (legacy for compatibility)
                 getAllPeripherals()
+                
+                // Pre-load localized peripherals for common languages
+                listOf("vi", "en", "ja").forEach { langCode ->
+                    getAllLocalizedPeripherals(langCode)
+                }
                 
                 // Pre-load peripherals for common floors
                 listOf(1, 2, 3).forEach { floor ->
@@ -115,7 +121,7 @@ class SyncViewModel(
     }
 
     /**
-     * Get all peripherals for UI - with enhanced caching
+     * Get all peripherals for UI - with enhanced caching (LEGACY METHOD)
      */
     suspend fun getAllPeripherals(): List<com.example.dnm_beacon.sync.database.Peripheral> = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
@@ -128,6 +134,24 @@ class SyncViewModel(
     }
 
     /**
+     * NEW: Get localized peripherals - SUPER FAST, NO JSON PARSING!
+     */
+    suspend fun getAllLocalizedPeripherals(languageCode: String): List<com.example.dnm_beacon.sync.database.PeripheralLocalization> = withContext(Dispatchers.IO) {
+        // Check cache first
+        _localizedPeripheralCache[languageCode]?.let { cached ->
+            Log.d(TAG, "Using cached localized peripherals for $languageCode (${cached.size} items)")
+            return@withContext cached
+        }
+        
+        // Load from database and cache
+        val localizedPeripherals = syncRepository.getAllLocalizedPeripherals(languageCode)
+        _localizedPeripheralCache[languageCode] = localizedPeripherals
+        Log.d(TAG, "Loaded ${localizedPeripherals.size} localized peripherals for $languageCode from database")
+        
+        return@withContext localizedPeripherals
+    }
+
+    /**
      * Get peripheral by MAC address (for beacon matching)
      */
     suspend fun getPeripheralByMac(macAddress: String) = withContext(Dispatchers.IO) {
@@ -135,21 +159,32 @@ class SyncViewModel(
     }
 
     /**
-     * Get peripherals by floor - with floor-specific caching
+     * Get peripherals by floor - with floor-specific caching (LEGACY METHOD)
      */
     suspend fun getPeripheralsByFloor(floor: Int): List<com.example.dnm_beacon.sync.database.Peripheral> = withContext(Dispatchers.IO) {
+        // Legacy implementation - still needed for non-UI purposes
+        return@withContext syncRepository.getPeripheralsByFloor(floor)
+    }
+
+    /**
+     * NEW: Get localized peripherals by floor - BLAZING FAST!
+     * Supports full language codes including Vietnamese accents (vi-south, vi-north, etc.)
+     */
+    suspend fun getLocalizedPeripheralsByFloor(floor: Int, languageCode: String): List<com.example.dnm_beacon.sync.database.PeripheralLocalization> = withContext(Dispatchers.IO) {
+        val cacheKey = "${floor}_${languageCode}"
+        
         // Check floor-specific cache first
-        _floorPeripheralsCache[floor]?.let { cached ->
-            Log.d(TAG, "Using cached peripherals for floor $floor (${cached.size} items)")
+        _floorPeripheralsCache[cacheKey]?.let { cached ->
+            Log.d(TAG, "Using cached localized peripherals for floor $floor, lang $languageCode (${cached.size} items)")
             return@withContext cached
         }
         
         // Load from database and cache
-        val peripherals = syncRepository.getPeripheralsByFloor(floor)
-        _floorPeripheralsCache[floor] = peripherals
-        Log.d(TAG, "Loaded ${peripherals.size} peripherals for floor $floor from database")
+        val localizedPeripherals = syncRepository.getLocalizedPeripheralsByFloor(floor, languageCode)
+        _floorPeripheralsCache[cacheKey] = localizedPeripherals
+        Log.d(TAG, "Loaded ${localizedPeripherals.size} localized peripherals for floor $floor, lang $languageCode from database")
         
-        return@withContext peripherals
+        return@withContext localizedPeripherals
     }
 
     /**
@@ -158,6 +193,18 @@ class SyncViewModel(
     suspend fun getPeripheralsForRoute(route: TourRoute): List<com.example.dnm_beacon.sync.database.Peripheral> = withContext(Dispatchers.IO) {
         val allPeripherals = getAllPeripherals()
         val peripheralMap = allPeripherals.associateBy { it.id }
+        
+        return@withContext route.destinations.mapNotNull { destination ->
+            peripheralMap[destination.peripheralId]
+        }
+    }
+
+    /**
+     * NEW: Get localized peripherals for a tour route - SUPER FAST!
+     */
+    suspend fun getLocalizedPeripheralsForRoute(route: TourRoute, languageCode: String): List<com.example.dnm_beacon.sync.database.PeripheralLocalization> = withContext(Dispatchers.IO) {
+        val allLocalizedPeripherals = getAllLocalizedPeripherals(languageCode)
+        val peripheralMap = allLocalizedPeripherals.associateBy { it.peripheralId }
         
         return@withContext route.destinations.mapNotNull { destination ->
             peripheralMap[destination.peripheralId]
@@ -183,6 +230,13 @@ class SyncViewModel(
     }
 
     /**
+     * NEW: Get localized sections by floor
+     */
+    suspend fun getLocalizedSectionsByFloor(floor: Int, languageCode: String) = withContext(Dispatchers.IO) {
+        syncRepository.getLocalizedSectionsByFloor(floor, languageCode)
+    }
+
+    /**
      * Get all routes - with caching
      */
     suspend fun getAllRoutes(): List<com.example.dnm_beacon.sync.database.Route> = withContext(Dispatchers.IO) {
@@ -198,6 +252,13 @@ class SyncViewModel(
      */
     suspend fun getArtifactsByPeripheralId(peripheralId: String) = withContext(Dispatchers.IO) {
         syncRepository.getArtifactsByPeripheralId(peripheralId)
+    }
+
+    /**
+     * NEW: Get localized artifacts
+     */
+    suspend fun getLocalizedArtifacts(languageCode: String) = withContext(Dispatchers.IO) {
+        syncRepository.getLocalizedArtifacts(languageCode)
     }
 
     /**
@@ -220,6 +281,7 @@ class SyncViewModel(
         _cachedPeripherals = null
         _cachedRoutes = null
         _cachedSections = null
+        _localizedPeripheralCache.clear()
         _floorPeripheralsCache.clear()
         _lastCacheTime = 0L
         Log.d(TAG, "All caches cleared")

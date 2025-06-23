@@ -17,11 +17,4 @@ data class PlaylistItem(
     val duration: String,
     val progress: Float,
     val isPlaying: Boolean
-)
-
-data class LocalizedStoryItem(
-    val id: String,
-    val title: String,
-    val sectionName: String,
-    val duration: String
 ) 

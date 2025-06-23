@@ -17,7 +17,42 @@ data class Peripheral(
     @ColumnInfo(name = "int_id") val intId: Int,
     @ColumnInfo(name = "item_number") val itemNumber: String,
     @ColumnInfo(name = "code_id") val codeId: String,
-    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string
+    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string - kept for sync compatibility
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
+)
+
+// NEW: Pre-processed localized data for peripherals
+@Entity(
+    tableName = "peripheral_localizations",
+    foreignKeys = [
+        ForeignKey(
+            entity = Peripheral::class,
+            parentColumns = ["id"],
+            childColumns = ["peripheral_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["peripheral_id"]),
+        Index(value = ["language_code"]),
+        Index(value = ["peripheral_id", "language_code"], unique = true)
+    ]
+)
+data class PeripheralLocalization(
+    @PrimaryKey val id: String, // composite: "${peripheralId}_${languageCode}"
+    @ColumnInfo(name = "peripheral_id") val peripheralId: String,
+    @ColumnInfo(name = "language_code") val languageCode: String, // vi-south, vi-north, vi-central, vi-human, en, ja, etc.
+    val name: String,
+    @ColumnInfo(name = "section_name") val sectionName: String,
+    val description: String?,
+    @ColumnInfo(name = "description_audio_url") val descriptionAudioUrl: String?,
+    @ColumnInfo(name = "description_video_url") val descriptionVideoUrl: String?,
+    @ColumnInfo(name = "description_audio_duration") val descriptionAudioDuration: Int?, // in seconds
+    @ColumnInfo(name = "welcoming_text") val welcomingText: String?,
+    @ColumnInfo(name = "welcoming_audio_url") val welcomingAudioUrl: String?,
+    @ColumnInfo(name = "suggestions") val suggestions: String?, // JSON array of suggestion strings
+    val duration: String?, // formatted duration string for UI
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
@@ -28,7 +63,34 @@ data class Artifact(
     @ColumnInfo(name = "peripheral_id") val peripheralId: String,
     @ColumnInfo(name = "thumbnail_src") val thumbnailSrc: String,
     @ColumnInfo(name = "img_src_list") val imgSrcList: String, // JSON string
-    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string
+    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string - kept for sync compatibility
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
+)
+
+// NEW: Pre-processed localized data for artifacts
+@Entity(
+    tableName = "artifact_localizations",
+    foreignKeys = [
+        ForeignKey(
+            entity = Artifact::class,
+            parentColumns = ["id"],
+            childColumns = ["artifact_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["artifact_id"]),
+        Index(value = ["language_code"]),
+        Index(value = ["artifact_id", "language_code"], unique = true)
+    ]
+)
+data class ArtifactLocalization(
+    @PrimaryKey val id: String, // composite: "${artifactId}_${languageCode}"
+    @ColumnInfo(name = "artifact_id") val artifactId: String,
+    @ColumnInfo(name = "language_code") val languageCode: String,
+    val title: String,
+    val description: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
@@ -40,7 +102,36 @@ data class Section(
     val y: Double,
     val floor: Int,
     val img: String,
-    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string
+    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string - kept for sync compatibility
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
+)
+
+// NEW: Pre-processed localized data for sections
+@Entity(
+    tableName = "section_localizations",
+    foreignKeys = [
+        ForeignKey(
+            entity = Section::class,
+            parentColumns = ["id"],
+            childColumns = ["section_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["section_id"]),
+        Index(value = ["language_code"]),
+        Index(value = ["section_id", "language_code"], unique = true)
+    ]
+)
+data class SectionLocalization(
+    @PrimaryKey val id: String, // composite: "${sectionId}_${languageCode}"
+    @ColumnInfo(name = "section_id") val sectionId: String,
+    @ColumnInfo(name = "language_code") val languageCode: String,
+    val name: String,
+    val description: String?,
+    @ColumnInfo(name = "welcoming_text") val welcomingText: String?,
+    @ColumnInfo(name = "welcoming_audio_url") val welcomingAudioUrl: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
@@ -52,6 +143,7 @@ data class Route(
     val destinations: String, // JSON string
     val key: String,
     val value: String,
+    @ColumnInfo(name = "localizedData") val localizedData: String, // JSON string - kept for sync compatibility
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
@@ -89,6 +181,34 @@ interface PeripheralDao {
     suspend fun deleteAll()
 }
 
+// NEW: DAO for pre-processed peripheral localizations
+@Dao
+interface PeripheralLocalizationDao {
+    @Query("""
+        SELECT pl.* FROM peripheral_localizations pl 
+        INNER JOIN peripherals p ON pl.peripheral_id = p.id 
+        INNER JOIN sections s ON p.section_id = s.id 
+        WHERE s.floor = :floor AND pl.language_code = :languageCode
+        ORDER BY p.int_id ASC
+    """)
+    suspend fun getLocalizedPeripheralsByFloor(floor: Int, languageCode: String): List<PeripheralLocalization>
+    
+    @Query("SELECT * FROM peripheral_localizations WHERE peripheral_id = :peripheralId AND language_code = :languageCode")
+    suspend fun getPeripheralLocalization(peripheralId: String, languageCode: String): PeripheralLocalization?
+    
+    @Query("SELECT * FROM peripheral_localizations WHERE language_code = :languageCode")
+    suspend fun getAllLocalizedPeripherals(languageCode: String): List<PeripheralLocalization>
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocalizations(localizations: List<PeripheralLocalization>)
+    
+    @Query("DELETE FROM peripheral_localizations WHERE peripheral_id IN (:peripheralIds)")
+    suspend fun deleteLocalizationsByPeripheralIds(peripheralIds: List<String>)
+    
+    @Query("DELETE FROM peripheral_localizations")
+    suspend fun deleteAll()
+}
+
 @Dao
 interface ArtifactDao {
     @Query("SELECT * FROM artifacts")
@@ -107,6 +227,25 @@ interface ArtifactDao {
     suspend fun deleteAll()
 }
 
+// NEW: DAO for pre-processed artifact localizations
+@Dao
+interface ArtifactLocalizationDao {
+    @Query("SELECT * FROM artifact_localizations WHERE artifact_id = :artifactId AND language_code = :languageCode")
+    suspend fun getArtifactLocalization(artifactId: String, languageCode: String): ArtifactLocalization?
+    
+    @Query("SELECT * FROM artifact_localizations WHERE language_code = :languageCode")
+    suspend fun getAllLocalizedArtifacts(languageCode: String): List<ArtifactLocalization>
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocalizations(localizations: List<ArtifactLocalization>)
+    
+    @Query("DELETE FROM artifact_localizations WHERE artifact_id IN (:artifactIds)")
+    suspend fun deleteLocalizationsByArtifactIds(artifactIds: List<String>)
+    
+    @Query("DELETE FROM artifact_localizations")
+    suspend fun deleteAll()
+}
+
 @Dao
 interface SectionDao {
     @Query("SELECT * FROM sections")
@@ -122,6 +261,28 @@ interface SectionDao {
     suspend fun deleteSections(ids: List<String>)
     
     @Query("DELETE FROM sections")
+    suspend fun deleteAll()
+}
+
+// NEW: DAO for pre-processed section localizations
+@Dao
+interface SectionLocalizationDao {
+    @Query("SELECT * FROM section_localizations WHERE section_id = :sectionId AND language_code = :languageCode")
+    suspend fun getSectionLocalization(sectionId: String, languageCode: String): SectionLocalization?
+    
+    @Query("SELECT * FROM section_localizations WHERE language_code = :languageCode")
+    suspend fun getAllLocalizedSections(languageCode: String): List<SectionLocalization>
+    
+    @Query("SELECT sl.* FROM section_localizations sl INNER JOIN sections s ON sl.section_id = s.id WHERE s.floor = :floor AND sl.language_code = :languageCode")
+    suspend fun getLocalizedSectionsByFloor(floor: Int, languageCode: String): List<SectionLocalization>
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocalizations(localizations: List<SectionLocalization>)
+    
+    @Query("DELETE FROM section_localizations WHERE section_id IN (:sectionIds)")
+    suspend fun deleteLocalizationsBySectionIds(sectionIds: List<String>)
+    
+    @Query("DELETE FROM section_localizations")
     suspend fun deleteAll()
 }
 
@@ -163,14 +324,26 @@ interface AppConfigDao {
 
 // Database
 @Database(
-    entities = [Peripheral::class, Artifact::class, Section::class, Route::class, AppConfig::class],
-    version = 1,
+    entities = [
+        Peripheral::class, 
+        PeripheralLocalization::class,
+        Artifact::class, 
+        ArtifactLocalization::class,
+        Section::class, 
+        SectionLocalization::class,
+        Route::class, 
+        AppConfig::class
+    ],
+    version = 5, // BUMPED VERSION for section welcoming fields and null-safe JSON processing
     exportSchema = false
 )
 abstract class SyncDatabase : RoomDatabase() {
     abstract fun peripheralDao(): PeripheralDao
+    abstract fun peripheralLocalizationDao(): PeripheralLocalizationDao
     abstract fun artifactDao(): ArtifactDao
+    abstract fun artifactLocalizationDao(): ArtifactLocalizationDao
     abstract fun sectionDao(): SectionDao
+    abstract fun sectionLocalizationDao(): SectionLocalizationDao
     abstract fun routeDao(): RouteDao
     abstract fun appConfigDao(): AppConfigDao
     
