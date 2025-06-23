@@ -28,12 +28,23 @@ import com.example.dnm_beacon.ui.components.SecretTapHeader
 import com.example.dnm_beacon.ui.components.SecretSyncModal
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.Section
-import com.google.gson.Gson
-import com.google.gson.JsonObject
+
 import com.example.dnm_beacon.localization.stringResource
 import com.example.dnm_beacon.constants.LanguageConstants
 import com.example.dnm_beacon.state.LanguageState
 import com.example.dnm_beacon.state.rememberLanguageCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// Data class to combine section info with localized data
+private data class LocalizedSectionData(
+    val id: String,
+    val floor: Int,
+    val x: Double,
+    val y: Double,
+    val name: String,
+    val description: String
+)
 
 @Composable
 fun HomeScreen(
@@ -43,12 +54,55 @@ fun HomeScreen(
     onNavigateToMap: () -> Unit
 ) {
     var isSecretModalVisible by remember { mutableStateOf(false) }
+    var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    val langCode = rememberLanguageCode()
     
-    // Get sections from database
-    var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
-    
-    LaunchedEffect(Unit) {
-        sections = syncViewModel.getAllSections()
+    LaunchedEffect(syncViewModel, langCode) {
+        isLoading = true
+        try {
+            val localizedSectionsList = withContext(Dispatchers.IO) {
+                val allSections = syncViewModel.getAllSections()
+                val sectionMap = allSections.associateBy { it.id }
+                val allLocalizations = syncViewModel.getAllLocalizedSections(langCode)
+                
+                allLocalizations.mapNotNull { localization ->
+                    val section = sectionMap[localization.sectionId]
+                    if (section != null) {
+                        LocalizedSectionData(
+                            id = section.id,
+                            floor = section.floor,
+                            x = section.x,
+                            y = section.y,
+                            name = localization.name.ifEmpty { "Section ${section.id}" },
+                            description = localization.description ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})"
+                        )
+                    } else {
+                        null
+                    }
+                }
+            }
+            localizedSections = localizedSectionsList
+            println("HomeScreen: Loaded ${localizedSectionsList.size} localized sections for language $langCode")
+        } catch (e: Exception) {
+            // Handle error gracefully - fallback to basic section data
+            println("HomeScreen: Error loading localized sections: ${e.message}")
+            val fallbackSections = withContext(Dispatchers.IO) {
+                syncViewModel.getAllSections().map { section ->
+                    LocalizedSectionData(
+                        id = section.id,
+                        floor = section.floor,
+                        x = section.x,
+                        y = section.y,
+                        name = "Section ${section.id}",
+                        description = "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})"
+                    )
+                }
+            }
+            localizedSections = fallbackSections
+        } finally {
+            isLoading = false
+        }
     }
     
     Box(
@@ -142,7 +196,22 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             
             // Display sections from database
-            if (sections.isEmpty()) {
+            if (isLoading) {
+                Card(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
+                ) {
+                    Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Color(0xFFFFA726))
+                    }
+                }
+            } else if (localizedSections.isEmpty()) {
                 Card(
                     Modifier
                         .fillMaxWidth()
@@ -175,8 +244,11 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(end = 16.dp)
                 ) {
-                    items(sections) { section ->
-                        SectionCard(section = section)
+                    items(
+                        items = localizedSections,
+                        key = { it.id } // Proper key for performance
+                    ) { localizedSection ->
+                        LocalizedSectionCard(localizedSection = localizedSection)
                     }
                 }
             }
@@ -279,25 +351,7 @@ private fun VietnameseVariantSelector() {
 }
 
 @Composable
-private fun SectionCard(section: Section) {
-    val gson = remember { Gson() }
-    val langCode = rememberLanguageCode()
-    
-    // Parse localized data to get title
-    val localizedData = try {
-        gson.fromJson(section.localizedData, JsonObject::class.java)
-    } catch (e: Exception) {
-        null
-    }
-    
-    val title = localizedData?.get(langCode)?.asJsonObject?.get("name")?.asString
-        ?: localizedData?.get("en")?.asJsonObject?.get("name")?.asString 
-        ?: "Section ${section.id}"
-    
-    val description = localizedData?.get(langCode)?.asJsonObject?.get("description")?.asString 
-        ?: localizedData?.get("en")?.asJsonObject?.get("description")?.asString 
-        ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})"
-    
+private fun LocalizedSectionCard(localizedSection: LocalizedSectionData) {
     Card(
         Modifier
             .width(260.dp)
@@ -310,7 +364,7 @@ private fun SectionCard(section: Section) {
                 Modifier
                     .fillMaxSize()
                     .background(
-                        when (section.floor) {
+                        when (localizedSection.floor) {
                             1 -> Color(0xFF4CAF50)
                             2 -> Color(0xFF2196F3)
                             3 -> Color(0xFF9C27B0)
@@ -326,7 +380,7 @@ private fun SectionCard(section: Section) {
                     .padding(12.dp)
             ) {
                 Text(
-                    text = title.uppercase(),
+                    text = localizedSection.name.uppercase(),
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     fontSize = 14.sp,
@@ -335,7 +389,7 @@ private fun SectionCard(section: Section) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = description,
+                    text = localizedSection.description,
                     color = Color.White.copy(alpha = 0.9f),
                     fontSize = 12.sp,
                     maxLines = 2,
@@ -355,7 +409,7 @@ private fun SectionCard(section: Section) {
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "F${section.floor}",
+                    text = "F${localizedSection.floor}",
                     color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold

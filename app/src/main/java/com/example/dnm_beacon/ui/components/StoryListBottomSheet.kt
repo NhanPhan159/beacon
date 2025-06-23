@@ -103,7 +103,6 @@ fun StoryListBottomSheet(
             }
         }
 
-    // CRITICAL PERFORMANCE FIX: Use pre-processed localized data - NO MORE JSON PARSING!
     var localizedStoryItems by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
@@ -113,9 +112,7 @@ fun StoryListBottomSheet(
         
         isLoading = true
         try {
-            // Load pre-processed localized data - SUPER FAST, NO JSON PARSING!
-            // langCode now supports full Vietnamese accents: vi-south, vi-north, vi-central, vi-human
-            val localizedPeripherals = withContext(Dispatchers.IO) { 
+            val localizedPeripherals = withContext(Dispatchers.IO) {
                 syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode) 
             }
             localizedStoryItems = localizedPeripherals

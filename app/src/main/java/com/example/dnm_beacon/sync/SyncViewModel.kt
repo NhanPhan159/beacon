@@ -99,7 +99,7 @@ class SyncViewModel(
      * Perform sync - exactly like WatermelonDB's synchronize()
      */
     fun synchronize() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 Log.i(TAG, "Starting synchronization...")
                 
@@ -235,6 +235,10 @@ class SyncViewModel(
     suspend fun getLocalizedSectionsByFloor(floor: Int, languageCode: String) = withContext(Dispatchers.IO) {
         syncRepository.getLocalizedSectionsByFloor(floor, languageCode)
     }
+    
+    suspend fun getAllLocalizedSections(languageCode: String) = withContext(Dispatchers.IO) {
+        syncRepository.getAllLocalizedSections(languageCode)
+    }
 
     /**
      * Get all routes - with caching
@@ -265,7 +269,7 @@ class SyncViewModel(
      * Clear all data and perform fresh sync
      */
     fun performFreshSync() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 Log.i(TAG, "Performing fresh sync...")
                 syncRepository.clearAllData()
