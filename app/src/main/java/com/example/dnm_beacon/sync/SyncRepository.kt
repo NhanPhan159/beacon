@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class SyncRepository(
     private val context: Context,
-    private val api: SyncApi
+    private val api: SyncApi,
+    private val isSyncFile: Boolean = true
 ) {
     companion object {
         private const val TAG = "SyncRepository"
@@ -46,6 +47,7 @@ class SyncRepository(
 
     // Reusable file downloader for audio/video/images
     private fun downloadAndSaveFile(context: Context, url: String?, entityId: String, langCode: String, type: String, prefix: String): String? {
+        if (!isSyncFile) return url
         if (url.isNullOrBlank() || !url.startsWith("http")) return url
         return try {
             val ext = when (type) {
@@ -1165,6 +1167,7 @@ class SyncRepository(
      * Download images for peripherals and return updated entities with local URLs
      */
     private suspend fun downloadImagesForPeripherals(entities: List<PeripheralData>): List<PeripheralData> {
+        if (!isSyncFile) return entities
         if (entities.isEmpty()) return entities
 
         var downloadedCount = 0
@@ -1214,6 +1217,7 @@ class SyncRepository(
      * Download images for artifacts and return updated entities with local URLs
      */
     private suspend fun downloadImagesForArtifacts(entities: List<ArtifactData>): List<ArtifactData> {
+        if (!isSyncFile) return entities
         if (entities.isEmpty()) return entities
 
         var downloadedCount = 0
@@ -1263,6 +1267,7 @@ class SyncRepository(
      * Download images for sections and return updated entities with local URLs
      */
     private suspend fun downloadImagesForSections(entities: List<SectionData>): List<SectionData> {
+        if (!isSyncFile) return entities
         if (entities.isEmpty()) return entities
 
         var downloadedCount = 0
@@ -1298,6 +1303,7 @@ class SyncRepository(
      * Download images for routes and return updated entities with local URLs
      */
     private suspend fun downloadImagesForRoutes(entities: List<RouteData>): List<RouteData> {
+        if (!isSyncFile) return entities
         if (entities.isEmpty()) return entities
 
         var downloadedCount = 0

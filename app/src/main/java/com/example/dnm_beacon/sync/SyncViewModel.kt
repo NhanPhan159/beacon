@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
  * Usage is exactly like WatermelonDB synchronize()
  */
 class SyncViewModel(
-    private val context: Context
+    private val context: Context,
+    private val isSyncFile: Boolean = true
 ) : ViewModel() {
 
     companion object {
@@ -57,7 +58,7 @@ class SyncViewModel(
         .build()
         .create(SyncApi::class.java)
 
-    private val syncRepository = SyncRepository(context, api)
+    private val syncRepository = SyncRepository(context, api, isSyncFile)
 
     // Expose sync state to UI
     val syncState: StateFlow<SyncState> = syncRepository.syncState
