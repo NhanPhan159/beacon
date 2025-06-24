@@ -4,11 +4,14 @@ import android.annotation.SuppressLint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,29 +39,35 @@ fun LanguageSelector(
     var isDropdownOpen by remember { mutableStateOf(false) }
     val selectedLanguage = rememberLanguageState()
     
-    // Use a fixed size container that only takes up the space of the button
     Box(
-        modifier = modifier.size(36.dp)
+        modifier = modifier.height(36.dp)
     ) {
-        // Flag button - this maintains its normal flow position
         Card(
             modifier = Modifier
-                .fillMaxSize()
-                .clickable { isDropdownOpen = !isDropdownOpen },
-            shape = CircleShape,
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { isDropdownOpen = !isDropdownOpen },
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Image(
                     painter = painterResource(id = selectedLanguage.flagRes),
                     contentDescription = "Selected language: ${selectedLanguage.name}",
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
+                )
+                
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Dropdown arrow",
+                    modifier = Modifier.size(20.dp),
+                    tint = Color(0xFF666666)
                 )
             }
         }

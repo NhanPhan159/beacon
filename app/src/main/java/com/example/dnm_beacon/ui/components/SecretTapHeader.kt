@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -20,6 +19,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.dnm_beacon.localization.stringResource
+import com.example.dnm_beacon.ui.theme.delaGothicOneFamily
 
 @Composable
 fun SecretTapHeader(
@@ -84,7 +84,6 @@ fun SecretTapHeader(
                 shape = RoundedCornerShape(8.dp)
             )
             .padding(
-                horizontal = 16.dp,
                 vertical = if (isSecretMode) 12.dp else 8.dp
             )
     ) {
@@ -100,15 +99,11 @@ fun SecretTapHeader(
                 // Main title
                 Text(
                     text = stringResource("museum_name"),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isSecretMode) {
-                        Color(0xFF1976D2) // Blue when in secret mode
-                    } else {
-                        Color(0xFF333333)
-                    },
-                    textAlign = TextAlign.Center,
-                    lineHeight = 28.sp
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF333333),
+                    fontFamily = delaGothicOneFamily,
+                    lineHeight = 30.sp
                 )
                 
                 // Secret mode indicator
@@ -158,4 +153,4 @@ fun TapCountIndicator(
             }
         }
     }
-} 
+}
