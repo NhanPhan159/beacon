@@ -165,6 +165,11 @@ fun MapComponent(
         println("MapComponent: Current peripherals for ${mapState.peripheralRenderingMode}: ${result.size} (loading: $isLoadingFloorData)")
         result
     }
+
+    // log curent peripherals for debugging
+    LaunchedEffect(currentPeripherals) {
+        println("MapComponent: Current peripherals updated: ${currentPeripherals.size}")
+    }
     
     val mapViewportState = rememberMapViewportState {
         setCameraOptions {
@@ -174,7 +179,8 @@ fun MapComponent(
             pitch(0.0)
         }
     }
-    
+
+
     // Optimized camera update - only when actually changed and with delay
     LaunchedEffect(mapState.cameraPosition) {
         // Small delay to ensure navigation animation completes first

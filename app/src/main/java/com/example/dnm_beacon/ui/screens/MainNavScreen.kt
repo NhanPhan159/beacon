@@ -28,6 +28,8 @@ import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
 
+val isSyncFile = false // Set to false to disable file syncing
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainNavScreen() {
@@ -39,7 +41,7 @@ fun MainNavScreen() {
     var showDatabaseDataScreen by remember { mutableStateOf(false) }
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
-    val syncViewModel = remember { SyncViewModel(context) }
+    val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
 
     val navItems = listOf("home", "map", "guide")
 
