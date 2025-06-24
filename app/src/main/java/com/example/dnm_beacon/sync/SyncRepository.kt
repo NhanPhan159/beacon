@@ -37,6 +37,33 @@ class SyncRepository(
     // JSON processor for localization data
     private val gson = Gson()
 
+    // Reusable file downloader for audio/video
+    private fun downloadAndSaveFile(context: Context, url: String?, entityId: String, langCode: String, type: String, prefix: String): String? {
+        if (url.isNullOrBlank() || !url.startsWith("http")) return url
+        return try {
+            val ext = when (type) {
+                "audio" -> ".mp3"
+                "video" -> ".mp4"
+                else -> ""
+            }
+            val fileName = "${prefix}_${entityId}_${langCode}_${type}${ext}"
+            val dir = context.getExternalFilesDir(type) ?: context.filesDir
+            val file = java.io.File(dir, fileName)
+            if (!file.exists()) {
+                val connection = java.net.URL(url).openConnection()
+                connection.connect()
+                val input = connection.getInputStream()
+                val output = java.io.FileOutputStream(file)
+                input.use { inp -> output.use { out -> inp.copyTo(out) } }
+            }
+            Log.i(TAG, "File downloaded and saved: $fileName")
+            file.absolutePath
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to download file: $url, error: ${e.message}")
+            url // fallback to original URL
+        }
+    }
+
     /**
      * Generic database change handler for entity types
      */
@@ -52,6 +79,7 @@ class SyncRepository(
             if (tableChanges.created.isNotEmpty()) {
                 val nonNullCreated = tableChanges.created.filterNotNull()
                 val entities = nonNullCreated.map { convertToEntity(it) }
+
                 insertEntities(entities)
                 processLocalizations(nonNullCreated)
                 Log.d(TAG, "Created ${nonNullCreated.size} $entityName + localizations")
@@ -84,18 +112,18 @@ class SyncRepository(
         return try {
             val pathParts = fieldPath.split(".")
             var currentElement: JsonElement? = jsonObject
-            
+
             for (part in pathParts) {
                 currentElement = currentElement?.asJsonObject?.get(part)
                 if (currentElement?.isJsonNull == true) return null
             }
-            
+
             val targetElement = if (extractField != null) {
                 currentElement?.asJsonObject?.get(extractField)
             } else {
                 currentElement
             }
-            
+
             if (targetElement?.isJsonNull == true) null else targetElement?.asString
         } catch (e: Exception) {
             Log.w(TAG, "Error extracting JSON field '$fieldPath${extractField?.let { ".$it" } ?: ""}' for entity $entityId: ${e.message}")
@@ -115,18 +143,18 @@ class SyncRepository(
         return try {
             val pathParts = fieldPath.split(".")
             var currentElement: JsonElement? = jsonObject
-            
+
             for (part in pathParts) {
                 currentElement = currentElement?.asJsonObject?.get(part)
                 if (currentElement?.isJsonNull == true) return null
             }
-            
+
             val targetElement = if (extractField != null) {
                 currentElement?.asJsonObject?.get(extractField)
             } else {
                 currentElement
             }
-            
+
             if (targetElement?.isJsonNull == true) null else targetElement?.asInt
         } catch (e: Exception) {
             Log.w(TAG, "Error extracting JSON int field '$fieldPath${extractField?.let { ".$it" } ?: ""}' for entity $entityId: ${e.message}")
@@ -144,27 +172,27 @@ class SyncRepository(
         insertLocalizations: suspend (List<T>) -> Unit
     ) {
         val localizations = mutableListOf<T>()
-        
+
         entities.forEach { entity ->
             try {
                 val (entityId, localizedDataField) = when (entity) {
                     is PeripheralData -> entity.id to entity.localizedData
-                    is ArtifactData -> entity.id to entity.localizedData  
+                    is ArtifactData -> entity.id to entity.localizedData
                     is SectionData -> entity.id to entity.localizedData
                     is RouteData -> entity.id to entity.localizedData
                     else -> "unknown" to null
                 }
-                
+
                 if (localizedDataField.isNullOrBlank() || localizedDataField == "null") {
                     Log.w(TAG, "Skipping $entityType $entityId - localizedData is null or empty")
                     return@forEach
                 }
-                
+
                 val localizedData = gson.fromJson(localizedDataField, JsonObject::class.java)
-                
+
                 localizedData?.keySet()?.forEach { actualLangCode ->
                     val langData = localizedData.get(actualLangCode)
-                    
+
                     if (langData?.isJsonObject == true) {
                         val localization = localizationBuilder(entity, actualLangCode, langData.asJsonObject)
                         localization?.let { localizations.add(it) }
@@ -175,7 +203,7 @@ class SyncRepository(
             } catch (e: Exception) {
                 val entityId = when (entity) {
                     is PeripheralData -> entity.id
-                    is ArtifactData -> entity.id  
+                    is ArtifactData -> entity.id
                     is SectionData -> entity.id
                     is RouteData -> entity.id
                     else -> "unknown"
@@ -184,7 +212,7 @@ class SyncRepository(
                 e.printStackTrace()
             }
         }
-        
+
         if (localizations.isNotEmpty()) {
             insertLocalizations(localizations)
             Log.d(TAG, "Processed ${localizations.size} $entityType localizations")
@@ -200,7 +228,7 @@ class SyncRepository(
             Log.i(TAG, "Starting sync...")
 
             val lastPulledAt = getConfigValue(SyncDatabase.LAST_PULLED_AT_KEY)?.toLongOrNull() ?: 0L
-            
+
             val response = api.pullChanges(
                 lastPulledAt = lastPulledAt,
                 schemaVersion = 1,
@@ -210,7 +238,10 @@ class SyncRepository(
             if (response.isSuccessful) {
                 val syncResponse = response.body()!!
                 val changesApplied = countChanges(syncResponse.changes)
-                
+
+                Log.i(TAG, "Sync response received: ${syncResponse.changes}")
+                Log.i(TAG, "Changes to apply: $changesApplied")
+
                 // Apply changes to database AND process localizations
                 applyChanges(syncResponse.changes)
 
@@ -221,7 +252,7 @@ class SyncRepository(
 
                 _syncState.value = SyncState.COMPLETED
                 Log.i(TAG, "Sync completed successfully. Changes applied: $changesApplied")
-                
+
                 Result.success(SyncResult(true, syncResponse.timestamp, changesApplied))
             } else {
                 _syncState.value = SyncState.FAILED
@@ -312,17 +343,14 @@ class SyncRepository(
             entityType = "peripheral",
             localizationBuilder = { entity, langCode, langData ->
                 val peripheral = entity as PeripheralData
-                
                 // Extract description data
                 val descriptionText = safeExtractJsonField(langData, "description", "text", peripheral.id)
                 val descriptionAudioUrl = safeExtractJsonField(langData, "description", "audio", peripheral.id)
                 val descriptionVideoUrl = safeExtractJsonField(langData, "description", "video", peripheral.id)
                 val audioDuration = safeExtractJsonInt(langData, "description", "audio_duration", peripheral.id)
-                
                 // Extract welcoming data
                 val welcomingText = safeExtractJsonField(langData, "welcoming", "text", peripheral.id)
                 val welcomingAudioUrl = safeExtractJsonField(langData, "welcoming", "audio", peripheral.id)
-                
                 // Extract suggestions array
                 val suggestionsJson = try {
                     val suggestionsElement = langData.get("suggestions")
@@ -331,12 +359,26 @@ class SyncRepository(
                     Log.w(TAG, "Error extracting suggestions: ${e.message}")
                     null
                 }
-                
+                // Download audio and update URL (ensure IO dispatcher)
+                val localDescriptionAudioUrl = kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        downloadAndSaveFile(context, descriptionAudioUrl, peripheral.id, langCode, "audio", "peripheral")
+                    }
+                }
+//                val localWelcomingAudioUrl = kotlinx.coroutines.runBlocking {
+//                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+//                        downloadAndSaveFile(context, welcomingAudioUrl, peripheral.id, langCode, "audio", "peripheral_welcoming")
+//                    }
+//                }
+                val localWelcomingAudioUrl = welcomingAudioUrl
+                // log the localization data for debugging
+                Log.d(TAG, "Processing localization for peripheral ${peripheral.id} in language $langCode: " +
+                        "descriptionAudioUrl=$localDescriptionAudioUrl, " +
+                        "welcomingAudioUrl=$localWelcomingAudioUrl, suggestionsJson=$suggestionsJson")
                 // Format duration for UI display
-                val durationString = audioDuration?.let { 
-                    "${it / 60} phút ${it % 60} giây" 
+                val durationString = audioDuration?.let {
+                    "${it / 60} phút ${it % 60} giây"
                 } ?: "2 phút 27 giây"
-                
                 PeripheralLocalization(
                     id = "${peripheral.id}_${langCode}",
                     peripheralId = peripheral.id,
@@ -344,11 +386,11 @@ class SyncRepository(
                     name = safeExtractJsonField(langData, "name", entityId = peripheral.id) ?: "",
                     sectionName = "", // Not available in current data structure
                     description = descriptionText,
-                    descriptionAudioUrl = descriptionAudioUrl,
+                    descriptionAudioUrl = localDescriptionAudioUrl,
                     descriptionVideoUrl = descriptionVideoUrl,
                     descriptionAudioDuration = audioDuration,
                     welcomingText = welcomingText,
-                    welcomingAudioUrl = welcomingAudioUrl,
+                    welcomingAudioUrl = localWelcomingAudioUrl,
                     suggestions = suggestionsJson,
                     duration = durationString,
                     createdAt = peripheral.createdAt ?: System.currentTimeMillis(),
@@ -370,15 +412,26 @@ class SyncRepository(
             entityType = "artifact",
             localizationBuilder = { entity, langCode, langData ->
                 val artifact = entity as ArtifactData
-                
+                val descriptionAudioUrl = safeExtractJsonField(langData, "description", "audio", artifact.id)
+                val descriptionVideoUrl = safeExtractJsonField(langData, "description", "video", artifact.id)
+                val localDescriptionAudioUrl = kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        downloadAndSaveFile(context, descriptionAudioUrl, artifact.id, langCode, "audio", "artifact")
+                    }
+                }
+                val localDescriptionVideoUrl = kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        downloadAndSaveFile(context, descriptionVideoUrl, artifact.id, langCode, "video", "artifact")
+                    }
+                }
                 ArtifactLocalization(
                     id = "${artifact.id}_${langCode}",
                     artifactId = artifact.id,
                     languageCode = langCode,
                     title = safeExtractJsonField(langData, "name", entityId = artifact.id) ?: "",
                     description = safeExtractJsonField(langData, "description", "text", artifact.id),
-                    descriptionAudioUrl = safeExtractJsonField(langData, "description", "audio", artifact.id),
-                    descriptionVideoUrl = safeExtractJsonField(langData, "description", "video", artifact.id),
+                    descriptionAudioUrl = localDescriptionAudioUrl,
+                    descriptionVideoUrl = localDescriptionVideoUrl,
                     descriptionAudioDuration = safeExtractJsonInt(langData, "description", "audio_duration", artifact.id),
                     createdAt = artifact.createdAt ?: System.currentTimeMillis(),
                     updatedAt = artifact.updatedAt ?: System.currentTimeMillis()
@@ -399,7 +452,13 @@ class SyncRepository(
             entityType = "section",
             localizationBuilder = { entity, langCode, langData ->
                 val section = entity as SectionData
-                
+                val welcomingAudioUrl = safeExtractJsonField(langData, "welcoming", "audio", section.id)
+//                val localWelcomingAudioUrl = kotlinx.coroutines.runBlocking {
+//                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+//                        downloadAndSaveFile(context, welcomingAudioUrl, section.id, langCode, "audio", "section")
+//                    }
+//                }
+                val localWelcomingAudioUrl = welcomingAudioUrl
                 SectionLocalization(
                     id = "${section.id}_${langCode}",
                     sectionId = section.id,
@@ -407,7 +466,7 @@ class SyncRepository(
                     name = safeExtractJsonField(langData, "name", entityId = section.id) ?: "",
                     description = safeExtractJsonField(langData, "description", entityId = section.id),
                     welcomingText = safeExtractJsonField(langData, "welcoming", "text", section.id),
-                    welcomingAudioUrl = safeExtractJsonField(langData, "welcoming", "audio", section.id),
+                    welcomingAudioUrl = localWelcomingAudioUrl,
                     createdAt = section.createdAt ?: System.currentTimeMillis(),
                     updatedAt = section.updatedAt ?: System.currentTimeMillis()
                 )
@@ -426,16 +485,27 @@ class SyncRepository(
             try {
                 Log.d(TAG, "=== Processing route ${route.id} ===")
                 Log.d(TAG, "Raw route localizedData: ${route.localizedData}")
-                
                 if (!route.localizedData.isNullOrBlank() && route.localizedData != "null") {
                     val localizedData = gson.fromJson(route.localizedData, JsonObject::class.java)
                     Log.d(TAG, "Route JSON parsed successfully!")
                     Log.d(TAG, "Available languages: ${localizedData?.keySet()}")
-                    
                     // Log the first language entry for structure analysis
                     localizedData?.keySet()?.firstOrNull()?.let { firstLang ->
                         val langData = localizedData.get(firstLang)
-                        Log.d(TAG, "Sample language ($firstLang) structure: $langData")
+                        // Example: download audio/video if present
+                        val descriptionAudioUrl = safeExtractJsonField(langData.asJsonObject, "description", "audio", route.id)
+                        val descriptionVideoUrl = safeExtractJsonField(langData.asJsonObject, "description", "video", route.id)
+                        val localDescriptionAudioUrl = kotlinx.coroutines.runBlocking {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                downloadAndSaveFile(context, descriptionAudioUrl, route.id, firstLang, "audio", "route")
+                            }
+                        }
+                        val localDescriptionVideoUrl = kotlinx.coroutines.runBlocking {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                downloadAndSaveFile(context, descriptionVideoUrl, route.id, firstLang, "video", "route")
+                            }
+                        }
+                        Log.d(TAG, "Route $firstLang: local audio=$localDescriptionAudioUrl, local video=$localDescriptionVideoUrl")
                     }
                 } else {
                     Log.d(TAG, "Route has no localized data")
@@ -464,25 +534,25 @@ class SyncRepository(
     /**
      * NEW: Get localized peripherals by floor
      */
-    suspend fun getLocalizedPeripheralsByFloor(floor: Int, languageCode: String) = 
+    suspend fun getLocalizedPeripheralsByFloor(floor: Int, languageCode: String) =
         database.peripheralLocalizationDao().getLocalizedPeripheralsByFloor(floor, languageCode)
 
     /**
      * Get peripheral by MAC address
      */
-    suspend fun getPeripheralByMac(macAddress: String) = 
+    suspend fun getPeripheralByMac(macAddress: String) =
         database.peripheralDao().getPeripheralByMac(macAddress)
 
     /**
      * Get peripherals by floor
      */
-    suspend fun getPeripheralsByFloor(floor: Int) = 
+    suspend fun getPeripheralsByFloor(floor: Int) =
         database.peripheralDao().getPeripheralsByFloor(floor)
 
     /**
      * Get all localized peripherals
      */
-    suspend fun getAllLocalizedPeripherals(languageCode: String) = 
+    suspend fun getAllLocalizedPeripherals(languageCode: String) =
         database.peripheralLocalizationDao().getAllLocalizedPeripherals(languageCode)
 
     /**
@@ -493,7 +563,7 @@ class SyncRepository(
     /**
      * Get sections by floor
      */
-    suspend fun getSectionsByFloor(floor: Int) = 
+    suspend fun getSectionsByFloor(floor: Int) =
         database.sectionDao().getSectionsByFloor(floor)
 
     /**
@@ -501,7 +571,7 @@ class SyncRepository(
      */
     suspend fun getLocalizedSectionsByFloor(floor: Int, languageCode: String) =
         database.sectionLocalizationDao().getLocalizedSectionsByFloor(floor, languageCode)
-    
+
     suspend fun getAllLocalizedSections(languageCode: String) =
         database.sectionLocalizationDao().getAllLocalizedSections(languageCode)
 
@@ -513,19 +583,19 @@ class SyncRepository(
     /**
      * Get artifacts by peripheral ID
      */
-    suspend fun getArtifactsByPeripheralId(peripheralId: String) = 
+    suspend fun getArtifactsByPeripheralId(peripheralId: String) =
         database.artifactDao().getArtifactsByPeripheralId(peripheralId)
 
     /**
      * Get localized artifacts
      */
-    suspend fun getLocalizedArtifacts(languageCode: String) = 
+    suspend fun getLocalizedArtifacts(languageCode: String) =
         database.artifactLocalizationDao().getAllLocalizedArtifacts(languageCode)
 
     /**
      * Get app config value
      */
-    suspend fun getConfigValue(key: String) = 
+    suspend fun getConfigValue(key: String) =
         database.appConfigDao().getConfigValue(key)
 
     /**
@@ -536,6 +606,7 @@ class SyncRepository(
         database.artifactDao().deleteAll()
         database.sectionDao().deleteAll()
         database.routeDao().deleteAll()
+        database.appConfigDao().deleteConfig(SyncDatabase.LAST_PULLED_AT_KEY)
     }
 }
 
@@ -556,4 +627,4 @@ data class SyncResult(
     val success: Boolean,
     val timestamp: Long,
     val changesApplied: Int
-) 
+)
