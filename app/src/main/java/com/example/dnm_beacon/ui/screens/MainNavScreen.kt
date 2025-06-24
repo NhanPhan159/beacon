@@ -22,6 +22,7 @@ import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
+import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,6 +32,7 @@ fun MainNavScreen() {
     var showSheet by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
     var showSyncScreen by remember { mutableStateOf(false) }
+    var showDatabaseDataScreen by remember { mutableStateOf(false) }
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context) }
@@ -57,7 +59,8 @@ fun MainNavScreen() {
                     mapViewModel = mapViewModel,
                     syncViewModel = syncViewModel,
                     onNavigateToMap = { selectedNav = 1 },
-                    onShowSync = { showSyncScreen = true }
+                    onShowSync = { showSyncScreen = true },
+                    onShowData = { showDatabaseDataScreen = true }
                 )
             }
             composable("map") {
@@ -129,6 +132,14 @@ fun MainNavScreen() {
             SyncScreen(
                 syncViewModel = syncViewModel,
                 onSyncComplete = { showSyncScreen = false }
+            )
+        }
+
+        // Database Data Screen overlay
+        if (showDatabaseDataScreen) {
+            DatabaseDataScreen(
+                syncViewModel = syncViewModel,
+                onClose = { showDatabaseDataScreen = false }
             )
         }
     }

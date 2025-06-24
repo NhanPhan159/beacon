@@ -54,7 +54,8 @@ fun HomeScreen(
     mapViewModel: MapViewModel,
     syncViewModel: SyncViewModel,
     onNavigateToMap: () -> Unit,
-    onShowSync: () -> Unit = {}
+    onShowSync: () -> Unit = {},
+    onShowData: () -> Unit = {}
 ) {
     var isSecretModalVisible by remember { mutableStateOf(false) }
     var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
@@ -320,6 +321,10 @@ fun HomeScreen(
                 // Clear data first, then show sync screen
                 syncViewModel.performFreshSync()
                 onShowSync()
+            },
+            onShowData = {
+                isSecretModalVisible = false
+                onShowData()
             }
         )
     }

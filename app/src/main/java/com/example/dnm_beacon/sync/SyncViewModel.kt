@@ -256,6 +256,13 @@ class SyncViewModel(
     }
 
     /**
+     * Get all artifacts - with caching
+     */
+    suspend fun getAllArtifacts(): List<com.example.dnm_beacon.sync.database.Artifact> = withContext(Dispatchers.IO) {
+        syncRepository.getAllArtifacts()
+    }
+
+    /**
      * Get artifacts for a peripheral (for content display)
      */
     suspend fun getArtifactsByPeripheralId(peripheralId: String) = withContext(Dispatchers.IO) {

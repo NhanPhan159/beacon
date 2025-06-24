@@ -23,7 +23,8 @@ fun SecretSyncModal(
     syncViewModel: SyncViewModel,
     onDismiss: () -> Unit,
     onSync: () -> Unit,
-    onClearAndSync: () -> Unit = {}
+    onClearAndSync: () -> Unit = {},
+    onShowData: () -> Unit = {}
 ) {
     if (isVisible) {
         Dialog(
@@ -101,6 +102,18 @@ fun SecretSyncModal(
                             .height(48.dp)
                     ) {
                         Text("🗑️ Clear & Fresh Sync", fontSize = 16.sp)
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Show data button
+                    OutlinedButton(
+                        onClick = onShowData,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text("📊 Show Database Data", fontSize = 16.sp)
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
