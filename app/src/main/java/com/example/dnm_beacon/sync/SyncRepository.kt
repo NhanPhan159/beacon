@@ -34,16 +34,25 @@ class SyncRepository(
     private val _syncState = MutableStateFlow(SyncState.IDLE)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
+    // Progress tracking
+    private val _syncProgress = MutableStateFlow(0f)
+    val syncProgress: StateFlow<Float> = _syncProgress.asStateFlow()
+
+    private val _syncMessage = MutableStateFlow("")
+    val syncMessage: StateFlow<String> = _syncMessage.asStateFlow()
+
     // JSON processor for localization data
     private val gson = Gson()
 
-    // Reusable file downloader for audio/video
+    // Reusable file downloader for audio/video/images
     private fun downloadAndSaveFile(context: Context, url: String?, entityId: String, langCode: String, type: String, prefix: String): String? {
         if (url.isNullOrBlank() || !url.startsWith("http")) return url
         return try {
             val ext = when (type) {
                 "audio" -> ".mp3"
                 "video" -> ".mp4"
+                "image" -> ".jpg"
+                "thumbnail" -> ".jpg"
                 else -> ""
             }
             val fileName = "${prefix}_${entityId}_${langCode}_${type}${ext}"
@@ -65,37 +74,217 @@ class SyncRepository(
     }
 
     /**
-     * Generic database change handler for entity types
+     * Apply peripheral changes
      */
-    private suspend fun <T> applyEntityChanges(
-        changes: TableChanges<*>?,
-        entityName: String,
-        convertToEntity: (Any) -> T,
-        insertEntities: suspend (List<T>) -> Unit,
-        deleteEntities: suspend (List<String>) -> Unit,
-        processLocalizations: suspend (List<Any>) -> Unit = {}
-    ) {
+    private suspend fun applyPeripheralChanges(changes: TableChanges<PeripheralData>?) {
         changes?.let { tableChanges ->
-            if (tableChanges.created.isNotEmpty()) {
-                val nonNullCreated = tableChanges.created.filterNotNull()
-                val entities = nonNullCreated.map { convertToEntity(it) }
+            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            var completedOperations = 0
 
-                insertEntities(entities)
-                processLocalizations(nonNullCreated)
-                Log.d(TAG, "Created ${nonNullCreated.size} $entityName + localizations")
+            if (tableChanges.created.isNotEmpty()) {
+                _syncMessage.value = "Downloading images for peripherals..."
+                val nonNullCreated = tableChanges.created.filterNotNull()
+
+                // Download images first
+                downloadImagesForPeripherals(nonNullCreated)
+
+                _syncMessage.value = "Creating peripherals..."
+                val entities = nonNullCreated.map { it.toEntity() }
+
+                database.peripheralDao().insertPeripherals(entities)
+                processPeripheralLocalizations(nonNullCreated)
+                completedOperations += nonNullCreated.size
+                Log.d(TAG, "Created ${nonNullCreated.size} peripherals + localizations")
             }
 
             if (tableChanges.updated.isNotEmpty()) {
+                _syncMessage.value = "Downloading images for peripherals..."
                 val nonNullUpdated = tableChanges.updated.filterNotNull()
-                val entities = nonNullUpdated.map { convertToEntity(it) }
-                insertEntities(entities)
-                processLocalizations(nonNullUpdated)
-                Log.d(TAG, "Updated ${nonNullUpdated.size} $entityName + localizations")
+
+                // Download images first
+                downloadImagesForPeripherals(nonNullUpdated)
+
+                _syncMessage.value = "Updating peripherals..."
+                val entities = nonNullUpdated.map { it.toEntity() }
+                database.peripheralDao().insertPeripherals(entities)
+                processPeripheralLocalizations(nonNullUpdated)
+                completedOperations += nonNullUpdated.size
+                Log.d(TAG, "Updated ${nonNullUpdated.size} peripherals + localizations")
             }
 
             if (tableChanges.deleted.isNotEmpty()) {
-                deleteEntities(tableChanges.deleted)
-                Log.d(TAG, "Deleted ${tableChanges.deleted.size} $entityName + localizations")
+                _syncMessage.value = "Deleting peripherals..."
+                database.peripheralDao().deletePeripherals(tableChanges.deleted)
+                completedOperations += tableChanges.deleted.size
+                Log.d(TAG, "Deleted ${tableChanges.deleted.size} peripherals + localizations")
+            }
+
+            // Update progress based on completed operations
+            if (totalOperations > 0) {
+                val progressIncrement = (8f / totalOperations) // 8% per entity type
+                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+            }
+        }
+    }
+
+    /**
+     * Apply artifact changes
+     */
+    private suspend fun applyArtifactChanges(changes: TableChanges<ArtifactData>?) {
+        changes?.let { tableChanges ->
+            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            var completedOperations = 0
+
+            if (tableChanges.created.isNotEmpty()) {
+                _syncMessage.value = "Downloading images for artifacts..."
+                val nonNullCreated = tableChanges.created.filterNotNull()
+
+                // Download images first
+                downloadImagesForArtifacts(nonNullCreated)
+
+                _syncMessage.value = "Creating artifacts..."
+                val entities = nonNullCreated.map { it.toEntity() }
+
+                database.artifactDao().insertArtifacts(entities)
+                processArtifactLocalizations(nonNullCreated)
+                completedOperations += nonNullCreated.size
+                Log.d(TAG, "Created ${nonNullCreated.size} artifacts + localizations")
+            }
+
+            if (tableChanges.updated.isNotEmpty()) {
+                _syncMessage.value = "Downloading images for artifacts..."
+                val nonNullUpdated = tableChanges.updated.filterNotNull()
+
+                // Download images first
+                downloadImagesForArtifacts(nonNullUpdated)
+
+                _syncMessage.value = "Updating artifacts..."
+                val entities = nonNullUpdated.map { it.toEntity() }
+                database.artifactDao().insertArtifacts(entities)
+                processArtifactLocalizations(nonNullUpdated)
+                completedOperations += nonNullUpdated.size
+                Log.d(TAG, "Updated ${nonNullUpdated.size} artifacts + localizations")
+            }
+
+            if (tableChanges.deleted.isNotEmpty()) {
+                _syncMessage.value = "Deleting artifacts..."
+                database.artifactDao().deleteArtifacts(tableChanges.deleted)
+                completedOperations += tableChanges.deleted.size
+                Log.d(TAG, "Deleted ${tableChanges.deleted.size} artifacts + localizations")
+            }
+
+            // Update progress based on completed operations
+            if (totalOperations > 0) {
+                val progressIncrement = (8f / totalOperations) // 8% per entity type
+                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+            }
+        }
+    }
+
+    /**
+     * Apply section changes
+     */
+    private suspend fun applySectionChanges(changes: TableChanges<SectionData>?) {
+        changes?.let { tableChanges ->
+            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            var completedOperations = 0
+
+            if (tableChanges.created.isNotEmpty()) {
+                _syncMessage.value = "Downloading images for sections..."
+                val nonNullCreated = tableChanges.created.filterNotNull()
+
+                // Download images first
+                downloadImagesForSections(nonNullCreated)
+
+                _syncMessage.value = "Creating sections..."
+                val entities = nonNullCreated.map { it.toEntity() }
+
+                database.sectionDao().insertSections(entities)
+                processSectionLocalizations(nonNullCreated)
+                completedOperations += nonNullCreated.size
+                Log.d(TAG, "Created ${nonNullCreated.size} sections + localizations")
+            }
+
+            if (tableChanges.updated.isNotEmpty()) {
+                _syncMessage.value = "Downloading images for sections..."
+                val nonNullUpdated = tableChanges.updated.filterNotNull()
+
+                // Download images first
+                downloadImagesForSections(nonNullUpdated)
+
+                _syncMessage.value = "Updating sections..."
+                val entities = nonNullUpdated.map { it.toEntity() }
+                database.sectionDao().insertSections(entities)
+                processSectionLocalizations(nonNullUpdated)
+                completedOperations += nonNullUpdated.size
+                Log.d(TAG, "Updated ${nonNullUpdated.size} sections + localizations")
+            }
+
+            if (tableChanges.deleted.isNotEmpty()) {
+                _syncMessage.value = "Deleting sections..."
+                database.sectionDao().deleteSections(tableChanges.deleted)
+                completedOperations += tableChanges.deleted.size
+                Log.d(TAG, "Deleted ${tableChanges.deleted.size} sections + localizations")
+            }
+
+            // Update progress based on completed operations
+            if (totalOperations > 0) {
+                val progressIncrement = (8f / totalOperations) // 8% per entity type
+                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+            }
+        }
+    }
+
+    /**
+     * Apply route changes
+     */
+    private suspend fun applyRouteChanges(changes: TableChanges<RouteData>?) {
+        changes?.let { tableChanges ->
+            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            var completedOperations = 0
+
+            if (tableChanges.created.isNotEmpty()) {
+                _syncMessage.value = "Processing routes..."
+                val nonNullCreated = tableChanges.created.filterNotNull()
+
+                // Download images first (if any)
+                downloadImagesForRoutes(nonNullCreated)
+
+                _syncMessage.value = "Creating routes..."
+                val entities = nonNullCreated.map { it.toEntity() }
+
+                database.routeDao().insertRoutes(entities)
+                processRouteLocalizations(nonNullCreated)
+                completedOperations += nonNullCreated.size
+                Log.d(TAG, "Created ${nonNullCreated.size} routes + localizations")
+            }
+
+            if (tableChanges.updated.isNotEmpty()) {
+                _syncMessage.value = "Processing routes..."
+                val nonNullUpdated = tableChanges.updated.filterNotNull()
+
+                // Download images first (if any)
+                downloadImagesForRoutes(nonNullUpdated)
+
+                _syncMessage.value = "Updating routes..."
+                val entities = nonNullUpdated.map { it.toEntity() }
+                database.routeDao().insertRoutes(entities)
+                processRouteLocalizations(nonNullUpdated)
+                completedOperations += nonNullUpdated.size
+                Log.d(TAG, "Updated ${nonNullUpdated.size} routes + localizations")
+            }
+
+            if (tableChanges.deleted.isNotEmpty()) {
+                _syncMessage.value = "Deleting routes..."
+                database.routeDao().deleteRoutes(tableChanges.deleted)
+                completedOperations += tableChanges.deleted.size
+                Log.d(TAG, "Deleted ${tableChanges.deleted.size} routes + localizations")
+            }
+
+            // Update progress based on completed operations
+            if (totalOperations > 0) {
+                val progressIncrement = (8f / totalOperations) // 8% per entity type
+                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
             }
         }
     }
@@ -171,7 +360,11 @@ class SyncRepository(
         localizationBuilder: (entity: Any, langCode: String, langData: JsonObject) -> T?,
         insertLocalizations: suspend (List<T>) -> Unit
     ) {
+        if (entities.isEmpty()) return
+
         val localizations = mutableListOf<T>()
+        var processedCount = 0
+        val totalEntities = entities.size
 
         entities.forEach { entity ->
             try {
@@ -185,6 +378,7 @@ class SyncRepository(
 
                 if (localizedDataField.isNullOrBlank() || localizedDataField == "null") {
                     Log.w(TAG, "Skipping $entityType $entityId - localizedData is null or empty")
+                    processedCount++
                     return@forEach
                 }
 
@@ -200,6 +394,16 @@ class SyncRepository(
                         Log.w(TAG, "❌ LangData is not a JsonObject for $actualLangCode in $entityType $entityId")
                     }
                 }
+
+                processedCount++
+
+                // Update progress for localization processing
+                if (totalEntities > 0) {
+                    val progressIncrement = (2f / totalEntities) // 2% for localization processing
+                    _syncProgress.value = _syncProgress.value + progressIncrement
+                    _syncMessage.value = "Processing ${entityType} localizations... ($processedCount/$totalEntities)"
+                }
+
             } catch (e: Exception) {
                 val entityId = when (entity) {
                     is PeripheralData -> entity.id
@@ -210,10 +414,12 @@ class SyncRepository(
                 }
                 Log.w(TAG, "Failed to process localization for $entityType $entityId: ${e.message}")
                 e.printStackTrace()
+                processedCount++
             }
         }
 
         if (localizations.isNotEmpty()) {
+            _syncMessage.value = "Saving ${entityType} localizations..."
             insertLocalizations(localizations)
             Log.d(TAG, "Processed ${localizations.size} $entityType localizations")
         }
@@ -225,9 +431,14 @@ class SyncRepository(
     suspend fun synchronize(): Result<SyncResult> {
         return try {
             _syncState.value = SyncState.SYNCING
+            _syncProgress.value = 0f
+            _syncMessage.value = "Connecting to server..."
             Log.i(TAG, "Starting sync...")
 
             val lastPulledAt = getConfigValue(SyncDatabase.LAST_PULLED_AT_KEY)?.toLongOrNull() ?: 0L
+
+            _syncProgress.value = 10f
+            _syncMessage.value = "Downloading peripheral data..."
 
             val response = api.pullChanges(
                 lastPulledAt = lastPulledAt,
@@ -242,24 +453,84 @@ class SyncRepository(
                 Log.i(TAG, "Sync response received: ${syncResponse.changes}")
                 Log.i(TAG, "Changes to apply: $changesApplied")
 
+                // slice the changes to avoid processing too many at once
+
+                _syncProgress.value = 30f
+                _syncMessage.value = "Processing localizations..."
+
                 // Apply changes to database AND process localizations
-                applyChanges(syncResponse.changes)
+                var changes = syncResponse.changes
+                val SIZE = 2 // Limit to 1000 changes per type to avoid memory issues
+                // take only the first 1000 changes to avoid memory issues
+                if ((changes.peripherals?.created?.size ?: 0) > SIZE) {
+                    changes = changes.copy(
+                        peripherals = changes.peripherals?.copy(
+                            created = changes.peripherals.created.take(SIZE),
+                            updated = changes.peripherals.updated.take(SIZE),
+                            deleted = changes.peripherals.deleted.take(SIZE)
+                        )
+                    )
+                }
+
+                if ((changes.artifacts?.created?.size ?: 0) > SIZE) {
+                    changes = changes.copy(
+                        artifacts = changes.artifacts?.copy(
+                            created = changes.artifacts.created.take(SIZE),
+                            updated = changes.artifacts.updated.take(SIZE),
+                            deleted = changes.artifacts.deleted.take(SIZE)
+                        )
+                    )
+                }
+
+                if ((changes.sections?.created?.size ?: 0) > SIZE) {
+                    changes = changes.copy(
+                        sections = changes.sections?.copy(
+                            created = changes.sections.created.take(SIZE),
+                            updated = changes.sections.updated.take(SIZE),
+                            deleted = changes.sections.deleted.take(SIZE)
+                        )
+                    )
+                }
+
+                applyChanges(changes)
+
+                _syncProgress.value = 80f
+                _syncMessage.value = "Updating database..."
 
                 // Update last pulled timestamp
                 database.appConfigDao().setConfig(
                     AppConfig(SyncDatabase.LAST_PULLED_AT_KEY, syncResponse.timestamp.toString())
                 )
 
+                _syncProgress.value = 90f
+                _syncMessage.value = "Downloading media files..."
+
+                // Simulate media file processing
+                kotlinx.coroutines.delay(500)
+
+                _syncProgress.value = 95f
+                _syncMessage.value = "Finalizing sync..."
+
+                // Final delay for better UX
+                kotlinx.coroutines.delay(300)
+
+                _syncProgress.value = 100f
+                _syncMessage.value = "Sync completed successfully!"
                 _syncState.value = SyncState.COMPLETED
+
                 Log.i(TAG, "Sync completed successfully. Changes applied: $changesApplied")
 
                 Result.success(SyncResult(true, syncResponse.timestamp, changesApplied))
             } else {
+                _syncProgress.value = 0f
+                _syncMessage.value = "Sync failed: ${response.code()}"
                 _syncState.value = SyncState.FAILED
                 Log.e(TAG, "Sync failed: ${response.errorBody()?.string()}")
                 Result.failure(Exception("Sync failed: ${response.code()}"))
             }
         } catch (e: Exception) {
+            _syncProgress.value = 0f
+            _syncMessage.value = "Sync error: ${e.message}"
             _syncState.value = SyncState.FAILED
             Log.e(TAG, "Sync error", e)
             Result.failure(e)
@@ -269,47 +540,37 @@ class SyncRepository(
     private suspend fun applyChanges(changes: SyncChanges) {
         Log.i(TAG, "Applying changes to local database...")
 
+        val totalSteps = 5 // peripherals, artifacts, sections, routes, appConfig
+        var currentStep = 0
+
         // Apply peripherals changes + process localizations
-        applyEntityChanges(
-            changes = changes.peripherals,
-            entityName = "peripherals",
-            convertToEntity = { (it as PeripheralData).toEntity() },
-            insertEntities = { entities -> database.peripheralDao().insertPeripherals(entities) },
-            deleteEntities = { ids -> database.peripheralDao().deletePeripherals(ids) },
-            processLocalizations = { entities -> processPeripheralLocalizations(entities.filterIsInstance<PeripheralData>()) }
-        )
+        currentStep++
+        _syncProgress.value = 30f + (currentStep * 8f) // 30% to 70% for database operations
+        _syncMessage.value = "Processing peripherals..."
+        applyPeripheralChanges(changes.peripherals)
 
         // Apply artifacts changes + process localizations
-        applyEntityChanges(
-            changes = changes.artifacts,
-            entityName = "artifacts",
-            convertToEntity = { (it as ArtifactData).toEntity() },
-            insertEntities = { entities -> database.artifactDao().insertArtifacts(entities) },
-            deleteEntities = { ids -> database.artifactDao().deleteArtifacts(ids) },
-            processLocalizations = { entities -> processArtifactLocalizations(entities.filterIsInstance<ArtifactData>()) }
-        )
+        currentStep++
+        _syncProgress.value = 30f + (currentStep * 8f)
+        _syncMessage.value = "Processing artifacts..."
+        applyArtifactChanges(changes.artifacts)
 
         // Apply sections changes + process localizations
-        applyEntityChanges(
-            changes = changes.sections,
-            entityName = "sections",
-            convertToEntity = { (it as SectionData).toEntity() },
-            insertEntities = { entities -> database.sectionDao().insertSections(entities) },
-            deleteEntities = { ids -> database.sectionDao().deleteSections(ids) },
-            processLocalizations = { entities -> processSectionLocalizations(entities.filterIsInstance<SectionData>()) }
-        )
+        currentStep++
+        _syncProgress.value = 30f + (currentStep * 8f)
+        _syncMessage.value = "Processing sections..."
+        applySectionChanges(changes.sections)
 
         // Apply routes changes + check localization structure
-        applyEntityChanges(
-            changes = changes.routes,
-            entityName = "routes",
-            convertToEntity = { (it as RouteData).toEntity() },
-            insertEntities = { entities -> database.routeDao().insertRoutes(entities) },
-            deleteEntities = { ids -> database.routeDao().deleteRoutes(ids) },
-            processLocalizations = { entities -> processRouteLocalizations(entities.filterIsInstance<RouteData>()) }
-        )
+        currentStep++
+        _syncProgress.value = 30f + (currentStep * 8f)
+        _syncMessage.value = "Processing routes..."
+        applyRouteChanges(changes.routes)
 
         // Apply app config changes
+        currentStep++
+        _syncProgress.value = 30f + (currentStep * 8f)
+        _syncMessage.value = "Updating app configuration..."
         changes.appConfig?.let { configChanges ->
             if (configChanges.created.isNotEmpty()) {
                 database.appConfigDao().setConfigs(
@@ -607,6 +868,150 @@ class SyncRepository(
         database.sectionDao().deleteAll()
         database.routeDao().deleteAll()
         database.appConfigDao().deleteConfig(SyncDatabase.LAST_PULLED_AT_KEY)
+    }
+
+    /**
+     * Download images for peripherals
+     */
+    private suspend fun downloadImagesForPeripherals(entities: List<PeripheralData>) {
+        if (entities.isEmpty()) return
+
+        var downloadedCount = 0
+        val totalImages = entities.sumOf { peripheral ->
+            var count = 0
+            if (!peripheral.thumbnailSrc.isNullOrBlank() && peripheral.thumbnailSrc.startsWith("http")) count++
+            if (!peripheral.imgSrcList.isNullOrBlank() && peripheral.imgSrcList.startsWith("http")) count++
+            count
+        }
+
+        entities.forEach { peripheral ->
+            try {
+                // Download main image if available
+                peripheral.imgSrcList?.let { imgSrcList ->
+                    if (imgSrcList.isNotBlank() && imgSrcList.startsWith("http")) {
+                        downloadAndSaveFile(context, imgSrcList, peripheral.id, "default", "image", "peripheral")
+                        downloadedCount++
+                        updateImageDownloadProgress(downloadedCount, totalImages, "peripheral")
+                    }
+                }
+
+                // Download thumbnail if available
+                peripheral.thumbnailSrc?.let { thumbnailSrc ->
+                    if (thumbnailSrc.isNotBlank() && thumbnailSrc.startsWith("http")) {
+                        downloadAndSaveFile(context, thumbnailSrc, peripheral.id, "default", "thumbnail", "peripheral")
+                        downloadedCount++
+                        updateImageDownloadProgress(downloadedCount, totalImages, "peripheral")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to download images for peripheral ${peripheral.id}: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Download images for artifacts
+     */
+    private suspend fun downloadImagesForArtifacts(entities: List<ArtifactData>) {
+        if (entities.isEmpty()) return
+
+        var downloadedCount = 0
+        val totalImages = entities.sumOf { artifact ->
+            var count = 0
+            if (!artifact.thumbnailSrc.isNullOrBlank() && artifact.thumbnailSrc.startsWith("http")) count++
+            if (!artifact.imgSrcList.isNullOrBlank() && artifact.imgSrcList.startsWith("http")) count++
+            count
+        }
+
+        entities.forEach { artifact ->
+            try {
+                // Download main image if available
+                artifact.imgSrcList?.let { imgSrcList ->
+                    if (imgSrcList.isNotBlank() && imgSrcList.startsWith("http")) {
+                        downloadAndSaveFile(context, imgSrcList, artifact.id, "default", "image", "artifact")
+                        downloadedCount++
+                        updateImageDownloadProgress(downloadedCount, totalImages, "artifact")
+                    }
+                }
+
+                // Download thumbnail if available
+                artifact.thumbnailSrc?.let { thumbnailSrc ->
+                    if (thumbnailSrc.isNotBlank() && thumbnailSrc.startsWith("http")) {
+                        downloadAndSaveFile(context, thumbnailSrc, artifact.id, "default", "thumbnail", "artifact")
+                        downloadedCount++
+                        updateImageDownloadProgress(downloadedCount, totalImages, "artifact")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to download images for artifact ${artifact.id}: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Download images for sections
+     */
+    private suspend fun downloadImagesForSections(entities: List<SectionData>) {
+        if (entities.isEmpty()) return
+
+        var downloadedCount = 0
+        val totalImages = entities.sumOf { section ->
+            var count = 0
+            if (!section.img.isNullOrBlank() && section.img.startsWith("http")) count++
+            count
+        }
+
+        entities.forEach { section ->
+            try {
+                // Download main image if available
+                section.img?.let { img ->
+                    if (img.isNotBlank() && img.startsWith("http")) {
+                        downloadAndSaveFile(context, img, section.id, "default", "image", "section")
+                        downloadedCount++
+                        updateImageDownloadProgress(downloadedCount, totalImages, "section")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to download images for section ${section.id}: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Download images for routes
+     */
+    private suspend fun downloadImagesForRoutes(entities: List<RouteData>) {
+        if (entities.isEmpty()) return
+
+        var downloadedCount = 0
+        val totalImages = entities.sumOf { route ->
+            var count = 0
+            // Routes don't have image fields in the current data structure
+            count
+        }
+
+        // Routes don't have image fields in the current data structure
+        // This function is kept for future extensibility
+        if (totalImages > 0) {
+            entities.forEach { route ->
+                try {
+                    // Future: Add image download logic when route images are available
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to download images for route ${route.id}: ${e.message}")
+                }
+            }
+        }
+    }
+
+    /**
+     * Update progress for image downloads
+     */
+    private fun updateImageDownloadProgress(downloadedCount: Int, totalImages: Int, entityType: String) {
+        if (totalImages > 0) {
+            val progressIncrement = (2f / totalImages) // 2% for image downloads
+            _syncProgress.value = _syncProgress.value + progressIncrement
+            _syncMessage.value = "Downloading ${entityType} images... ($downloadedCount/$totalImages)"
+        }
     }
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,18 +34,19 @@ import kotlinx.coroutines.withContext
 @Composable
 fun GuideScreen(
     mapViewModel: MapViewModel,
-    syncViewModel: SyncViewModel
+    syncViewModel: SyncViewModel,
+    onShowSync: () -> Unit = {}
 ) {
     val guideState by mapViewModel.guideState
     val currentRoute by mapViewModel.currentRoute
     val tourProgress by mapViewModel.tourProgress
-    
+
     // Show map and set to guidance mode
     LaunchedEffect(Unit) {
         mapViewModel.setMapVisibility(true)
         mapViewModel.setMapMode(MapMode.GUIDANCE)
     }
-    
+
     Box(Modifier.fillMaxSize()) {
         when (guideState) {
             GuideState.ROUTE_SELECTION -> {
@@ -52,7 +54,8 @@ fun GuideScreen(
                     syncViewModel = syncViewModel,
                     onRouteSelected = { route ->
                         mapViewModel.selectRoute(route)
-                    }
+                    },
+                    onShowSync = onShowSync
                 )
             }
             GuideState.PERIPHERAL_LIST -> {
@@ -95,11 +98,12 @@ fun GuideScreen(
 @Composable
 private fun RouteSelectionView(
     syncViewModel: SyncViewModel,
-    onRouteSelected: (TourRoute) -> Unit
+    onRouteSelected: (TourRoute) -> Unit,
+    onShowSync: () -> Unit = {}
 ) {
     var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
-    
+
     LaunchedEffect(syncViewModel) {
         isLoading = true
         try {
@@ -110,7 +114,7 @@ private fun RouteSelectionView(
             isLoading = false
         }
     }
-    
+
     Surface(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = Color.White,
@@ -122,15 +126,33 @@ private fun RouteSelectionView(
         Column(
             Modifier.padding(16.dp)
         ) {
-            Text(
-                "Select a Tour Route",
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                color = Color(0xFFFFA726)
-            )
-            
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Select a Tour Route",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color(0xFFFFA726)
+                )
+
+                IconButton(
+                    onClick = onShowSync,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Build,
+                        contentDescription = "Sync Data",
+                        tint = Color(0xFFFFA726),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
-            
+
             if (isLoading) {
                 Box(
                     Modifier.fillMaxWidth().height(200.dp),
@@ -184,7 +206,7 @@ private fun RouteCard(
             0
         }
     }
-    
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -201,17 +223,17 @@ private fun RouteCard(
                 fontSize = 16.sp,
                 color = Color.Black
             )
-            
+
             Spacer(Modifier.height(8.dp))
-            
+
             Text(
                 text = "$destinationCount stops • Estimated 30-45 minutes",
                 fontSize = 14.sp,
                 color = Color.Gray
             )
-            
+
             Spacer(Modifier.height(12.dp))
-            
+
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -240,10 +262,10 @@ private fun PeripheralListView(
     onBack: () -> Unit
 ) {
     // Use state to hold both peripherals and loading state
-    var peripheralState by remember { 
-        mutableStateOf(PeripheralListState()) 
+    var peripheralState by remember {
+        mutableStateOf(PeripheralListState())
     }
-    
+
     // Single LaunchedEffect with optimized peripheral matching
     LaunchedEffect(route) {
         peripheralState = peripheralState.copy(isLoading = true)
@@ -251,11 +273,11 @@ private fun PeripheralListView(
             withContext(Dispatchers.IO) {
                 val allPeripherals = syncViewModel.getAllPeripherals()
                 val peripheralMap = allPeripherals.associateBy { it.id }
-                
+
                 val matchedPeripherals = route.destinations.mapNotNull { destination ->
                     peripheralMap[destination.peripheral_id]
                 }
-                
+
                 peripheralState = PeripheralListState(
                     peripherals = matchedPeripherals,
                     isLoading = false
@@ -265,7 +287,7 @@ private fun PeripheralListView(
             peripheralState = peripheralState.copy(isLoading = false)
         }
     }
-    
+
     Surface(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = Color.White,
@@ -295,18 +317,18 @@ private fun PeripheralListView(
                     color = Color(0xFFFFA726)
                 )
             }
-            
+
             Spacer(Modifier.height(16.dp))
-            
+
             Text(
                 "Tour Stops (${peripheralState.peripherals.size})",
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
                 color = Color.Black
             )
-            
+
             Spacer(Modifier.height(12.dp))
-            
+
             if (peripheralState.isLoading) {
                 Box(
                     Modifier.fillMaxWidth().height(200.dp),
@@ -326,9 +348,9 @@ private fun PeripheralListView(
                         )
                     }
                 }
-                
+
                 Spacer(Modifier.height(16.dp))
-                
+
                 Button(
                     onClick = onStartTour,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA726)),
@@ -386,9 +408,9 @@ private fun PeripheralCard(
                     )
                 }
             }
-            
+
             Spacer(Modifier.width(12.dp))
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = peripheral.id,
@@ -436,11 +458,11 @@ private fun ActiveTourView(
                     color = Color(0xFFFFA726)
                 )
                 Spacer(Modifier.height(8.dp))
-                
+
                 val currentDestination = if (progress.currentStepIndex < route.destinations.size) {
                     route.destinations[progress.currentStepIndex]
                 } else null
-                
+
                 Text(
                     currentDestination?.let { "Next stop: ${it.peripheralId}" } ?: "Tour completed!",
                     fontSize = 14.sp,
@@ -449,7 +471,7 @@ private fun ActiveTourView(
             }
         }
     }
-    
+
     // Bottom tour controls
     Surface(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
@@ -469,7 +491,7 @@ private fun ActiveTourView(
                 fontSize = 16.sp
             )
             Spacer(Modifier.height(12.dp))
-            
+
             // Progress indicator
             LinearProgressIndicator(
                 progress = progress.progressPercentage,
@@ -478,16 +500,16 @@ private fun ActiveTourView(
                     .height(8.dp),
                 color = Color(0xFFFFA726)
             )
-            
+
             Spacer(Modifier.height(12.dp))
             Text(
                 "${progress.completedSteps.size} of ${route.totalSteps} stops completed",
                 fontSize = 14.sp,
                 color = Color.Gray
             )
-            
+
             Spacer(Modifier.height(16.dp))
-            
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -500,7 +522,7 @@ private fun ActiveTourView(
                 ) {
                     Text("Previous", color = Color.Black)
                 }
-                
+
                 Button(
                     onClick = onNextStep,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA726)),
@@ -510,9 +532,9 @@ private fun ActiveTourView(
                     Text("Next Stop", color = Color.White)
                 }
             }
-            
+
             Spacer(Modifier.height(12.dp))
-            
+
             TextButton(
                 onClick = onStopTour,
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.Red)
@@ -521,4 +543,4 @@ private fun ActiveTourView(
             }
         }
     }
-} 
+}

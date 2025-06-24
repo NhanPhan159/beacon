@@ -21,7 +21,9 @@ import com.example.dnm_beacon.sync.SyncViewModel
 fun SecretSyncModal(
     isVisible: Boolean,
     syncViewModel: SyncViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSync: () -> Unit,
+    onClearAndSync: () -> Unit = {}
 ) {
     if (isVisible) {
         Dialog(
@@ -51,19 +53,19 @@ fun SecretSyncModal(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    
+
                     // Sync status
                     val syncState by syncViewModel.syncState.collectAsState()
-                    
+
                     SyncStatusCard(syncState = syncState)
-                    
+
                     Spacer(modifier = Modifier.height(20.dp))
-                    
+
                     // Sync button
                     Button(
-                        onClick = { syncViewModel.synchronize() },
+                        onClick = onSync,
                         enabled = syncState == SyncState.IDLE,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -87,12 +89,12 @@ fun SecretSyncModal(
                             }
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     // Fresh sync button
                     OutlinedButton(
-                        onClick = { syncViewModel.performFreshSync() },
+                        onClick = onClearAndSync,
                         enabled = syncState == SyncState.IDLE,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -100,9 +102,9 @@ fun SecretSyncModal(
                     ) {
                         Text("🗑️ Clear & Fresh Sync", fontSize = 16.sp)
                     }
-                    
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    
+
                     // Close button
                     TextButton(
                         onClick = onDismiss,
@@ -149,9 +151,9 @@ private fun SyncStatusCard(syncState: SyncState) {
                         shape = RoundedCornerShape(6.dp)
                     )
             )
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
+
             // Status text
             Column {
                 Text(
@@ -170,7 +172,7 @@ private fun SyncStatusCard(syncState: SyncState) {
                         SyncState.IDLE -> Color(0xFF424242)
                     }
                 )
-                
+
                 if (syncState == SyncState.SYNCING) {
                     Text(
                         text = "Please wait...",
@@ -181,4 +183,4 @@ private fun SyncStatusCard(syncState: SyncState) {
             }
         }
     }
-} 
+}

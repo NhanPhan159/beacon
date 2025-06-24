@@ -11,18 +11,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.example.dnm_beacon.R
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.AppMode
@@ -43,7 +44,8 @@ private data class LocalizedSectionData(
     val x: Double,
     val y: Double,
     val name: String,
-    val description: String
+    val description: String,
+    val imageUrl: String
 )
 
 @Composable
@@ -51,7 +53,8 @@ fun HomeScreen(
     navController: NavController,
     mapViewModel: MapViewModel,
     syncViewModel: SyncViewModel,
-    onNavigateToMap: () -> Unit
+    onNavigateToMap: () -> Unit,
+    onShowSync: () -> Unit = {}
 ) {
     var isSecretModalVisible by remember { mutableStateOf(false) }
     var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
@@ -75,7 +78,8 @@ fun HomeScreen(
                             x = section.x,
                             y = section.y,
                             name = localization.name.ifEmpty { "Section ${section.id}" },
-                            description = localization.description ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})"
+                            description = localization.description ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})",
+                            imageUrl = section.img
                         )
                     } else {
                         null
@@ -95,7 +99,8 @@ fun HomeScreen(
                         x = section.x,
                         y = section.y,
                         name = "Section ${section.id}",
-                        description = "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})"
+                        description = "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})",
+                        imageUrl = section.img
                     )
                 }
             }
@@ -305,6 +310,16 @@ fun HomeScreen(
             syncViewModel = syncViewModel,
             onDismiss = {
                 isSecretModalVisible = false
+            },
+            onSync = {
+                isSecretModalVisible = false
+                onShowSync()
+            },
+            onClearAndSync = {
+                isSecretModalVisible = false
+                // Clear data first, then show sync screen
+                syncViewModel.performFreshSync()
+                onShowSync()
             }
         )
     }
@@ -383,19 +398,47 @@ private fun LocalizedSectionCard(localizedSection: LocalizedSectionData) {
         shape = RoundedCornerShape(16.dp)
     ) {
         Box(Modifier.fillMaxSize()) {
+            if (localizedSection.imageUrl.isNotEmpty()) {
+                AsyncImage(
+                    model = localizedSection.imageUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                // Dark overlay for better text readability
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.4f))
+                )
+            } else {
+                // Fallback background with gradient based on floor
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            when (localizedSection.floor) {
+                                1 -> Color(0xFF4CAF50)
+                                2 -> Color(0xFF2196F3)
+                                3 -> Color(0xFF9C27B0)
+                                else -> Color(0xFF607D8B)
+                            }
+                        )
+                )
+            }
             // Background with gradient based on floor
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        when (localizedSection.floor) {
-                            1 -> Color(0xFF4CAF50)
-                            2 -> Color(0xFF2196F3)
-                            3 -> Color(0xFF9C27B0)
-                            else -> Color(0xFF607D8B)
-                        }
-                    )
-            )
+//            Box(
+//                Modifier
+//                    .fillMaxSize()
+//                    .background(
+//                        when (localizedSection.floor) {
+//                            1 -> Color(0xFF4CAF50)
+//                            2 -> Color(0xFF2196F3)
+//                            3 -> Color(0xFF9C27B0)
+//                            else -> Color(0xFF607D8B)
+//                        }
+//                    )
+//            )
 
             // Content overlay
             Column(
@@ -453,4 +496,3 @@ private fun LocalizedSectionCard(localizedSection: LocalizedSectionData) {
         }
     }
 }
-

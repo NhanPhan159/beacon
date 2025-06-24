@@ -30,10 +30,11 @@ fun MainNavScreen() {
     val sheetState = rememberModalBottomSheetState()
     var showSheet by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
+    var showSyncScreen by remember { mutableStateOf(false) }
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context) }
-    
+
     val navItems = listOf("home", "map", "guide")
 
     Box(Modifier.fillMaxSize()) {
@@ -42,7 +43,7 @@ fun MainNavScreen() {
             syncViewModel = syncViewModel,
             modifier = Modifier.fillMaxSize()
         )
-        
+
         NavHost(
             navController = navController,
             startDestination = "home",
@@ -50,19 +51,28 @@ fun MainNavScreen() {
             enterTransition = { fadeIn(animationSpec = tween(0)) },
             exitTransition = { fadeOut(animationSpec = tween(0)) }
         ) {
-            composable("home") { 
+            composable("home") {
                 HomeScreen(
                     navController = navController,
                     mapViewModel = mapViewModel,
                     syncViewModel = syncViewModel,
-                    onNavigateToMap = { selectedNav = 1 }
+                    onNavigateToMap = { selectedNav = 1 },
+                    onShowSync = { showSyncScreen = true }
                 )
             }
-            composable("map") { 
-                MapScreen(mapViewModel = mapViewModel, syncViewModel = syncViewModel)
+            composable("map") {
+                MapScreen(
+                    mapViewModel = mapViewModel,
+                    syncViewModel = syncViewModel,
+                    onShowSync = { showSyncScreen = true }
+                )
             }
-            composable("guide") { 
-                GuideScreen(mapViewModel = mapViewModel, syncViewModel = syncViewModel)
+            composable("guide") {
+                GuideScreen(
+                    mapViewModel = mapViewModel,
+                    syncViewModel = syncViewModel,
+                    onShowSync = { showSyncScreen = true }
+                )
             }
         }
 
@@ -84,7 +94,7 @@ fun MainNavScreen() {
             ) {
                 BottomNavBar(
                     selected = selectedNav,
-                    onItemSelected = { 
+                    onItemSelected = {
                         selectedNav = it
                         navController.navigate(navItems[it]) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -112,6 +122,14 @@ fun MainNavScreen() {
             ) {
                 BottomSheetContent()
             }
+        }
+
+        // Sync Screen overlay
+        if (showSyncScreen) {
+            SyncScreen(
+                syncViewModel = syncViewModel,
+                onSyncComplete = { showSyncScreen = false }
+            )
         }
     }
 }

@@ -34,7 +34,7 @@ class SyncViewModel(
     private var _cachedSections: List<com.example.dnm_beacon.sync.database.Section>? = null
     private var _lastCacheTime = 0L
     private val CACHE_DURATION = 30_000L // 30 seconds cache
-    
+
     // NEW: Localized data caches for ultra-fast access
     private val _localizedPeripheralCache = mutableMapOf<String, List<com.example.dnm_beacon.sync.database.PeripheralLocalization>>()
     private val _floorPeripheralsCache = mutableMapOf<String, List<com.example.dnm_beacon.sync.database.PeripheralLocalization>>()
@@ -62,30 +62,34 @@ class SyncViewModel(
     // Expose sync state to UI
     val syncState: StateFlow<SyncState> = syncRepository.syncState
 
+    // Expose sync progress and message to UI
+    val syncProgress: StateFlow<Float> = syncRepository.syncProgress
+    val syncMessage: StateFlow<String> = syncRepository.syncMessage
+
     /**
      * Pre-load essential data for map performance (call when app starts)
      */
     fun preloadMapData() {
         if (_isPreloading) return
-        
+
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 _isPreloading = true
                 Log.i(TAG, "Pre-loading map data...")
-                
+
                 // Pre-load all peripherals (legacy for compatibility)
                 getAllPeripherals()
-                
+
                 // Pre-load localized peripherals for common languages
                 listOf("vi", "en", "ja").forEach { langCode ->
                     getAllLocalizedPeripherals(langCode)
                 }
-                
+
                 // Pre-load peripherals for common floors
                 listOf(1, 2, 3).forEach { floor ->
                     getPeripheralsByFloor(floor)
                 }
-                
+
                 Log.i(TAG, "Map data pre-loading completed")
             } catch (e: Exception) {
                 Log.e(TAG, "Error pre-loading map data", e)
@@ -102,18 +106,18 @@ class SyncViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 Log.i(TAG, "Starting synchronization...")
-                
+
                 val result = syncRepository.synchronize()
-                
+
                 result.onSuccess { syncResult ->
                     Log.i(TAG, "Sync completed: ${syncResult.changesApplied} changes applied")
                     clearCache() // Clear cache after successful sync
                 }
-                
+
                 result.onFailure { error ->
                     Log.e(TAG, "Sync failed", error)
                 }
-                
+
             } catch (e: Exception) {
                 Log.e(TAG, "Error during sync", e)
             }
@@ -142,12 +146,12 @@ class SyncViewModel(
             Log.d(TAG, "Using cached localized peripherals for $languageCode (${cached.size} items)")
             return@withContext cached
         }
-        
+
         // Load from database and cache
         val localizedPeripherals = syncRepository.getAllLocalizedPeripherals(languageCode)
         _localizedPeripheralCache[languageCode] = localizedPeripherals
         Log.d(TAG, "Loaded ${localizedPeripherals.size} localized peripherals for $languageCode from database")
-        
+
         return@withContext localizedPeripherals
     }
 
@@ -172,18 +176,18 @@ class SyncViewModel(
      */
     suspend fun getLocalizedPeripheralsByFloor(floor: Int, languageCode: String): List<com.example.dnm_beacon.sync.database.PeripheralLocalization> = withContext(Dispatchers.IO) {
         val cacheKey = "${floor}_${languageCode}"
-        
+
         // Check floor-specific cache first
         _floorPeripheralsCache[cacheKey]?.let { cached ->
             Log.d(TAG, "Using cached localized peripherals for floor $floor, lang $languageCode (${cached.size} items)")
             return@withContext cached
         }
-        
+
         // Load from database and cache
         val localizedPeripherals = syncRepository.getLocalizedPeripheralsByFloor(floor, languageCode)
         _floorPeripheralsCache[cacheKey] = localizedPeripherals
         Log.d(TAG, "Loaded ${localizedPeripherals.size} localized peripherals for floor $floor, lang $languageCode from database")
-        
+
         return@withContext localizedPeripherals
     }
 
@@ -193,7 +197,7 @@ class SyncViewModel(
     suspend fun getPeripheralsForRoute(route: TourRoute): List<com.example.dnm_beacon.sync.database.Peripheral> = withContext(Dispatchers.IO) {
         val allPeripherals = getAllPeripherals()
         val peripheralMap = allPeripherals.associateBy { it.id }
-        
+
         return@withContext route.destinations.mapNotNull { destination ->
             peripheralMap[destination.peripheralId]
         }
@@ -205,7 +209,7 @@ class SyncViewModel(
     suspend fun getLocalizedPeripheralsForRoute(route: TourRoute, languageCode: String): List<com.example.dnm_beacon.sync.database.PeripheralLocalization> = withContext(Dispatchers.IO) {
         val allLocalizedPeripherals = getAllLocalizedPeripherals(languageCode)
         val peripheralMap = allLocalizedPeripherals.associateBy { it.peripheralId }
-        
+
         return@withContext route.destinations.mapNotNull { destination ->
             peripheralMap[destination.peripheralId]
         }
@@ -235,7 +239,7 @@ class SyncViewModel(
     suspend fun getLocalizedSectionsByFloor(floor: Int, languageCode: String) = withContext(Dispatchers.IO) {
         syncRepository.getLocalizedSectionsByFloor(floor, languageCode)
     }
-    
+
     suspend fun getAllLocalizedSections(languageCode: String) = withContext(Dispatchers.IO) {
         syncRepository.getAllLocalizedSections(languageCode)
     }
@@ -290,11 +294,28 @@ class SyncViewModel(
         _lastCacheTime = 0L
         Log.d(TAG, "All caches cleared")
     }
-    
+
     /**
      * Manually clear cache (for testing or memory management)
      */
     fun clearAllCaches() {
         clearCache()
+    }
+
+    suspend fun clearAllData() {
+        withContext(Dispatchers.IO) {
+            syncRepository.clearAllData()
+//            clearCache() // Clear cache after data deletion
+            Log.d(TAG, "All data cleared from database")
+        }
+//        viewModelScope.launch(Dispatchers.IO) {
+//            try {
+//                Log.i(TAG, "Performing fresh sync...")
+//                syncRepository.clearAllData()
+//                synchronize()
+//            } catch (e: Exception) {
+//                Log.e(TAG, "Error during fresh sync", e)
+//            }
+//        }
     }
 }

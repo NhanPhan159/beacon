@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,7 +26,11 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
+fun MapScreen(
+    mapViewModel: MapViewModel,
+    syncViewModel: SyncViewModel,
+    onShowSync: () -> Unit = {}
+) {
     var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
     var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
     val currentFloor by mapViewModel.currentFloor
@@ -39,17 +44,17 @@ fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
     fun cycleSnapPoint() {
         currentSnapPoint = when (currentSnapPoint) {
             BottomSheetSnapPoint.EXPANDED -> BottomSheetSnapPoint.MINIMIZED
-            BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.MINIMIZED  
+            BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.MINIMIZED
             BottomSheetSnapPoint.MINIMIZED -> BottomSheetSnapPoint.MEDIUM
         }
     }
-    
+
     // Function to toggle between story list and playlist
     fun toggleToPlaylist() {
         contentType = BottomSheetContent.PLAYLIST
         currentSnapPoint = BottomSheetSnapPoint.MEDIUM
     }
-    
+
     // Function to toggle back to story list (for menu button)
     fun toggleToStoryList() {
         contentType = BottomSheetContent.STORY_LIST
@@ -84,7 +89,7 @@ fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
-                        onClick = { 
+                        onClick = {
                             if (currentAppMode == AppMode.EXPLORE) {
                                 mapViewModel.setAppMode(AppMode.AUTO)
                             }
@@ -103,14 +108,14 @@ fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
                         )
                     }
                     IconButton(
-                        onClick = { 
+                        onClick = {
                             if (currentAppMode == AppMode.AUTO) {
                                 mapViewModel.setAppMode(AppMode.EXPLORE)
                             }
                         }
                     ) {
                         Icon(
-                            Icons.Default.Search, 
+                            Icons.Default.Search,
                             contentDescription = stringResource("switch_to_explore_mode"),
                             tint = if (currentAppMode == AppMode.EXPLORE) Color(0xFFFFA726) else Color.Gray
                         )
@@ -125,7 +130,7 @@ fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
                 modifier = Modifier.size(36.dp)
             ) {
                 IconButton(
-                    onClick = { 
+                    onClick = {
                         if (contentType == BottomSheetContent.PLAYLIST) {
                             toggleToStoryList()
                         } else {
@@ -134,9 +139,9 @@ fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
                     }
                 ) {
                     Icon(
-                        Icons.Default.Menu, 
-                        contentDescription = if (contentType == BottomSheetContent.PLAYLIST) stringResource("back_to_story_list") else stringResource("cycle_sheet_size"), 
-                        tint = Color(0xFFFFA726), 
+                        Icons.Default.Menu,
+                        contentDescription = if (contentType == BottomSheetContent.PLAYLIST) stringResource("back_to_story_list") else stringResource("cycle_sheet_size"),
+                        tint = Color(0xFFFFA726),
                         modifier = Modifier.padding(6.dp)
                     )
                 }
@@ -184,6 +189,25 @@ fun MapScreen(mapViewModel: MapViewModel, syncViewModel: SyncViewModel) {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Text("▶", color = Color(0xFFFFA726), fontSize = 20.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(44.dp)
+            ) {
+                IconButton(
+                    onClick = onShowSync,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Icon(
+                        Icons.Default.Build,
+                        contentDescription = "Sync Data",
+                        tint = Color(0xFFFFA726),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))

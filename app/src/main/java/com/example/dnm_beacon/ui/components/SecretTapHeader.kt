@@ -30,7 +30,7 @@ fun SecretTapHeader(
     var isSecretMode by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
-    
+
     // Reset tap count after 2 seconds of inactivity
     LaunchedEffect(tapCount) {
         if (tapCount > 0) {
@@ -40,7 +40,7 @@ fun SecretTapHeader(
             }
         }
     }
-    
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -49,10 +49,10 @@ fun SecretTapHeader(
                 interactionSource = remember { MutableInteractionSource() }
             ) {
                 tapCount++
-                
+
                 // Provide haptic feedback
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                
+
                 when (tapCount) {
                     1 -> {
                         // First tap - no visual feedback
@@ -105,7 +105,7 @@ fun SecretTapHeader(
                     fontFamily = delaGothicOneFamily,
                     lineHeight = 30.sp
                 )
-                
+
                 // Secret mode indicator
                 if (isSecretMode) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -117,7 +117,7 @@ fun SecretTapHeader(
                     )
                 }
             }
-            
+
             // Language selector
             LanguageSelector()
         }
