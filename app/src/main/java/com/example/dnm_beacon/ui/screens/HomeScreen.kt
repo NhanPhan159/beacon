@@ -16,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +35,8 @@ import com.example.dnm_beacon.state.LanguageState
 import com.example.dnm_beacon.state.rememberLanguageCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.layout.ContentScale
+import com.example.dnm_beacon.sync.database.Section
 
 // Data class to combine section info with localized data
 private data class LocalizedSectionData(
@@ -59,14 +60,22 @@ fun HomeScreen(
 ) {
     var isSecretModalVisible by remember { mutableStateOf(false) }
     var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
+    var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     val langCode = rememberLanguageCode()
 
     LaunchedEffect(syncViewModel, langCode) {
         isLoading = true
         try {
+            val allSections = withContext(Dispatchers.IO) {
+                syncViewModel.getAllSections()
+            }
+
+            allSections.forEach { section ->
+                println("HomeScreen: Section ${section.id} - Floor: ${section.floor}, Img: ${section.img}")
+            }
+
             val localizedSectionsList = withContext(Dispatchers.IO) {
-                val allSections = syncViewModel.getAllSections()
                 val sectionMap = allSections.associateBy { it.id }
                 val allLocalizations = syncViewModel.getAllLocalizedSections(langCode)
 
@@ -87,8 +96,11 @@ fun HomeScreen(
                     }
                 }
             }
+            sections = allSections
             localizedSections = localizedSectionsList
             println("HomeScreen: Loaded ${localizedSectionsList.size} localized sections for language $langCode")
+
+
         } catch (e: Exception) {
             // Handle error gracefully - fallback to basic section data
             println("HomeScreen: Error loading localized sections: ${e.message}")
