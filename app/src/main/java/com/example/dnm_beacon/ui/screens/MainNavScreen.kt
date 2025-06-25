@@ -28,7 +28,7 @@ import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
 import com.example.dnm_beacon.constants.AppConstants
 import android.util.Log
 
-val isSyncFile = false // Set to false to disable file syncing
+val isSyncFile = true // Set to false to disable file syncing
 
 // Simulation mapping for specific MAC addresses (only in development mode)
 private fun getSimulatedBeaconId(macAddress: String): String? {
