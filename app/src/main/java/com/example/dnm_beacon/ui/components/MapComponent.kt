@@ -20,6 +20,7 @@ import com.example.dnm_beacon.ui.map.PeripheralMarkerSource
 import com.example.dnm_beacon.ui.map.RouteLineSource
 import com.example.dnm_beacon.ui.map.MapConstants
 import com.example.dnm_beacon.sync.database.Peripheral
+import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.mapbox.maps.extension.compose.rememberMapState
 import com.mapbox.maps.plugin.gestures.generated.GesturesSettings
 import kotlinx.coroutines.Dispatchers
@@ -28,11 +29,15 @@ import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.async
+import android.util.Log
+import com.example.dnm_beacon.constants.AppConstants
+import com.example.dnm_beacon.utils.DevUtils
 
 @Composable
 fun MapComponent(
     mapViewModel: MapViewModel,
     syncViewModel: com.example.dnm_beacon.sync.SyncViewModel,
+    currentBeacons: List<BeaconResult> = emptyList(),
     modifier: Modifier = Modifier,
     onMarkerClick: (Peripheral) -> Unit
 ) {
@@ -55,7 +60,8 @@ fun MapComponent(
                 peripheralRenderingMode = mapViewModel.peripheralRenderingMode.value,
                 shouldShowRouteLines = mapViewModel.shouldShowRouteLines.value,
                 shouldShowRouteProgress = mapViewModel.shouldShowRouteProgress.value,
-                currentBeaconId = beaconId
+                currentBeaconId = beaconId,
+                currentBeacons = currentBeacons
             )
         }
     }
@@ -71,13 +77,22 @@ fun MapComponent(
     }
 
     LaunchedEffect(mapState) {
-        // Log current state for debugging
-        println("Current beacon ID: ${mapState.currentBeaconId}")
+        // Log current state for debugging only in development mode
+        DevUtils.println("Current beacon ID: ${mapState.currentBeaconId}")
+        DevUtils.println("Current beacons count: ${mapState.currentBeacons.size}")
     }
 
     // Specific effect to watch currentBeaconId changes
     LaunchedEffect(mapState.currentBeaconId) {
-        println("MapComponent: currentBeaconId changed to: ${mapState.currentBeaconId}")
+        DevUtils.println("MapComponent: currentBeaconId changed to: ${mapState.currentBeaconId}")
+    }
+
+    // Specific effect to watch currentBeacons changes
+    LaunchedEffect(mapState.currentBeacons) {
+        DevUtils.logD("MapComponent", "Current beacons updated: ${mapState.currentBeacons.size} beacons")
+        mapState.currentBeacons.forEach { beacon ->
+            DevUtils.logD("MapComponent", "Beacon in MapComponent: ID=${beacon.id}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+        }
     }
 
     var isMapInitialized by remember { mutableStateOf(false) }
@@ -183,7 +198,7 @@ fun MapComponent(
 
     // log curent peripherals for debugging
     LaunchedEffect(currentPeripherals) {
-        println("MapComponent: Current peripherals updated: ${currentPeripherals.size}")
+        DevUtils.println("MapComponent: Current peripherals updated: ${currentPeripherals.size}")
     }
 
     val mapViewportState = rememberMapViewportState {
@@ -426,7 +441,8 @@ private data class MapComponentState(
     val peripheralRenderingMode: PeripheralRenderingMode,
     val shouldShowRouteLines: Boolean,
     val shouldShowRouteProgress: Boolean,
-    val currentBeaconId: String?
+    val currentBeaconId: String?,
+    val currentBeacons: List<BeaconResult>
 )
 
 private data class PeripheralData(
