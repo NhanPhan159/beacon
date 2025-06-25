@@ -17,16 +17,37 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.dnm_beacon.beacon.DnmBeaconManager
+import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.ui.components.BottomNavBar
 import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
+import com.example.dnm_beacon.constants.AppConstants
+import android.util.Log
+
+val isSyncFile = true // Set to false to disable file syncing
+
+// Simulation mapping for specific MAC addresses (only in development mode)
+private fun getSimulatedBeaconId(macAddress: String): String? {
+    // Only apply simulation in development mode
+    if (!AppConstants.isDev) {
+        return null
+    }
+
+    return when (macAddress) {
+        "E0:99:1C:7C:C4:2C" -> "67e446d7c54e0185c564ea74"
+        "E3:3A:AC:3B:1D:6C" -> "67e44be7c54e0185c564eab1"
+        "DF:37:F1:78:7B:30" -> "67e44bc1c54e0185c564eaaf"
+        else -> null
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainNavScreen() {
+fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState()
     var showSheet by remember { mutableStateOf(false) }
@@ -35,16 +56,65 @@ fun MainNavScreen() {
     var showDatabaseDataScreen by remember { mutableStateOf(false) }
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
-    val syncViewModel = remember { SyncViewModel(context) }
+    val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
+
+    // State for beacon data
+    var currentBeacons by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
 
     val navItems = listOf("home", "map", "guide")
 
+    // Observe beacon data if beaconManager is provided
+    beaconManager?.let { manager ->
+        LaunchedEffect(manager) {
+            manager.beaconsLiveData.observeForever { beacons ->
+                Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
+                beacons.forEach { beacon ->
+                    Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+                }
+                currentBeacons = beacons
+            }
+        }
+    }
+
+    // Logic to set top beacon as currentBeaconId when beacons change
+    LaunchedEffect(currentBeacons) {
+        if (currentBeacons.isNotEmpty()) {
+            // Beacons are already sorted by RSSI (highest first) from DnmBeaconManager
+            val topRssiBeacon = currentBeacons.first()
+
+            // Check if this beacon has a simulation mapping
+            val simulatedBeaconId = getSimulatedBeaconId(topRssiBeacon.macAddress)
+            val beaconIdToSet = simulatedBeaconId ?: topRssiBeacon.id
+
+            Log.d("MainNavScreen", "Setting top RSSI beacon as current: ID=${topRssiBeacon.id}, MAC=${topRssiBeacon.macAddress}, RSSI=${topRssiBeacon.rssi}, Distance=${topRssiBeacon.distance}m")
+            if (simulatedBeaconId != null) {
+                Log.d("MainNavScreen", "Using simulated beacon ID: $simulatedBeaconId")
+            }
+            mapViewModel.setCurrentBeaconId(beaconIdToSet)
+        } else {
+            // Clear current beacon if no beacons are found
+            Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
+            mapViewModel.setCurrentBeaconId(null)
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
-        MapComponent(
-            mapViewModel = mapViewModel,
-            syncViewModel = syncViewModel,
-            modifier = Modifier.fillMaxSize()
-        )
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
+            MapComponent(
+                mapViewModel = mapViewModel,
+                syncViewModel = syncViewModel,
+                currentBeacons = currentBeacons,
+                modifier = Modifier.fillMaxSize(),
+                onMarkerClick = { peripheral ->
+                    println("Marker clicked: ${peripheral.intId}")
+                    if (peripheral != null) {
+                        mapViewModel.setCurrentBeaconId(peripheral.id)
+                    } else {
+                        mapViewModel.setCurrentBeaconId(null)
+                    }
+                }
+            )
+        }
 
         NavHost(
             navController = navController,
@@ -151,7 +221,7 @@ fun MainPreview() {
     val context = LocalContext.current
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
-    val syncViewModel = remember { SyncViewModel(context) }
+    val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
 
     HomeScreen(
         navController = navController,

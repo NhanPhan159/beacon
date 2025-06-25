@@ -109,11 +109,11 @@ fun StoryListBottomSheet(
     LaunchedEffect(syncViewModel, currentFloor, langCode) {
         // Small delay to ensure navigation animation completes first
         kotlinx.coroutines.delay(100)
-        
+
         isLoading = true
         try {
             val localizedPeripherals = withContext(Dispatchers.IO) {
-                syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode) 
+                syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode)
             }
             localizedStoryItems = localizedPeripherals
             println("StoryListBottomSheet: Loaded ${localizedPeripherals.size} items for language $langCode")
@@ -129,11 +129,11 @@ fun StoryListBottomSheet(
     // Get localized status strings
     val statusPlaying = stringResource("playlist_status_playing")
     val statusWaiting = stringResource("playlist_status_waiting")
-    
+
     // Get header strings
     val storyListTitle = stringResource("story_list_title")
     val playlistTitle = stringResource("playlist_title")
-    
+
     // Sample playlist data (will be replaced with server data)
     val playlistItems = remember(statusPlaying, statusWaiting) {
         listOf(
@@ -162,7 +162,7 @@ fun StoryListBottomSheet(
             BottomSheetSnapPoint.EXPANDED -> localizedStoryItems.size
         }
     }
-    
+
     val playlistItemsToShow = remember(currentSnapPoint, playlistItems.size) {
         when (currentSnapPoint) {
             BottomSheetSnapPoint.MINIMIZED -> 1
@@ -174,7 +174,7 @@ fun StoryListBottomSheet(
     Surface(
         modifier = Modifier.fillMaxWidth().height(animatedHeight),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = Color.White,
         shadowElevation = 8.dp
     ) {
         Column {
@@ -216,9 +216,12 @@ fun StoryListBottomSheet(
                         BottomSheetContent.STORY_LIST -> storyListTitle
                         BottomSheetContent.PLAYLIST -> playlistTitle
                     },
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .wrapContentWidth(Alignment.CenterHorizontally)
             )
 
             Spacer(Modifier.height(8.dp))
@@ -241,17 +244,23 @@ fun StoryListBottomSheet(
                                 items = localizedStoryItems.take(storyItemsToShow),
                                 key = { item -> item.peripheralId }
                             ) { localizedItem ->
+                                val index = localizedStoryItems.indexOf(localizedItem)
+                                // Use thumbnailSrc if not blank, else fallback to a placeholder
+                                val imageUrl = if (!localizedItem.thumbnailSrc.isNullOrBlank()) localizedItem.thumbnailSrc else null
                                 StoryListItem(
                                     title = localizedItem.name,
                                     duration = localizedItem.duration ?: "2 phút 27 giây",
-                                    sectionName = localizedItem.sectionName
+                                    sectionName = localizedItem.sectionName,
+                                    imageUrl = imageUrl,
+                                    isSelected = index == 0, // First item selected
+                                    isActive = index == 2    // Third item active
                                 )
                             }
                         }
                     }
                     BottomSheetContent.PLAYLIST -> {
                         items(
-                            items = playlistItems.take(playlistItemsToShow), 
+                            items = playlistItems.take(playlistItemsToShow),
                             key = { it.title }
                         ) { item ->
                             PlaylistItemView(
