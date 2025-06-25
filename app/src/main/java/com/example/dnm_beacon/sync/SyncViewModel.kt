@@ -193,6 +193,15 @@ class SyncViewModel(
         return@withContext localizedPeripherals
     }
 
+    suspend fun getLocalizedPeripheralById(peripheralId: String, languageCode: String): com.example.dnm_beacon.sync.database.PeripheralLocalization? = withContext(Dispatchers.IO) {
+        // Try cache first (if all for this language are cached)
+        _localizedPeripheralCache[languageCode]?.let { cachedList ->
+            return@withContext cachedList.find { it.peripheralId == peripheralId }
+        }
+        // Otherwise, fetch from repository (DB)
+        return@withContext syncRepository.getLocalizedPeripheralById(peripheralId, languageCode)
+    }
+
     /**
      * Get peripherals for a specific tour route - optimized for background processing
      */

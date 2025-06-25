@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.localization.stringResource
+import com.example.dnm_beacon.services.MediaItem
 
 @Composable
 fun PlaylistItemView(
@@ -41,9 +42,9 @@ fun PlaylistItemView(
                         .size(48.dp)
                         .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
                 )
-                
+
                 Spacer(Modifier.width(12.dp))
-                
+
                 // Content
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -62,7 +63,7 @@ fun PlaylistItemView(
                         color = Color.Gray
                     )
                 }
-                
+
                 // Play button indicator
                 if (item.isPlaying) {
                     Surface(
@@ -83,11 +84,11 @@ fun PlaylistItemView(
                     }
                 }
             }
-            
+
             // Progress bar
             if (item.progress > 0) {
                 Spacer(Modifier.height(8.dp))
-                
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -102,7 +103,7 @@ fun PlaylistItemView(
                     )
                 }
             }
-            
+
             // Controls row
             Spacer(Modifier.height(8.dp))
             Row(
@@ -117,7 +118,7 @@ fun PlaylistItemView(
                 ) {
                     Text("⏮", fontSize = 16.sp)
                 }
-                
+
                 // Play/Pause button
                 IconButton(
                     onClick = onPlayPause,
@@ -125,7 +126,7 @@ fun PlaylistItemView(
                 ) {
                     Text(if (item.isPlaying) "⏸" else "▶", fontSize = 16.sp)
                 }
-                
+
                 // Next button
                 IconButton(
                     onClick = onNext,
@@ -136,4 +137,4 @@ fun PlaylistItemView(
             }
         }
     }
-} 
+}

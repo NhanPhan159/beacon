@@ -11,10 +11,11 @@ enum class BottomSheetContent {
     PLAYLIST
 }
 
+// Used for displaying items from the audio queue (MediaItem)
 data class PlaylistItem(
     val title: String,
     val status: String,
     val duration: String,
     val progress: Float,
     val isPlaying: Boolean
-) 
+)

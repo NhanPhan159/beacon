@@ -1514,6 +1514,12 @@ class SyncRepository(
             }
         }
     }
+
+    /**
+     * Get a localized peripheral by id and language code
+     */
+    suspend fun getLocalizedPeripheralById(peripheralId: String, languageCode: String): PeripheralLocalization? =
+        database.peripheralLocalizationDao().getPeripheralLocalization(peripheralId, languageCode)
 }
 
 /**

@@ -31,6 +31,9 @@ import com.example.dnm_beacon.constants.AppConstants
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
 import com.example.dnm_beacon.state.rememberLanguageCode
 import android.util.Log
+import com.example.dnm_beacon.utils.DevUtils
+import kotlinx.coroutines.processNextEventInCurrentThread
+import kotlinx.coroutines.launch
 
 val isSyncFile = true // Set to false to disable file syncing
 
@@ -73,6 +76,13 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     var allLocalizedPeripherals by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
 
     val navItems = listOf("home", "map", "guide")
+
+    val playlistService = remember { MediaPlaylistService(context) }
+    DisposableEffect(Unit) {
+        onDispose {
+            playlistService.release()
+        }
+    }
 
     // Observe beacon data if beaconManager is provided
     beaconManager?.let { manager ->
@@ -149,6 +159,37 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         }
     }
 
+    // Playlist queue UI (simple, for demo)
+    // val queue by playlistService.queueFlow.collectAsState()
+
+    // LaunchedEffect(queue) {
+    //     Log.d("MainNavScreen", "Playlist queue updated: ${queue.size} items")
+    //     queue.forEachIndexed { index, item ->
+    //         Log.d("MainNavScreen", "Queue Item $index: ${item.name} (${item.id})")
+    //     }
+    // }
+
+//    if (queue.isNotEmpty()) {
+//        Column(
+//            Modifier
+////                .align(Alignment.BottomCenter)
+//                .padding(bottom = 100.dp)
+//                .fillMaxWidth()
+//        ) {
+//            Text(
+//                text = "Playlist Queue:",
+//                style = MaterialTheme.typography.titleMedium,
+//                modifier = Modifier.padding(8.dp)
+//            )
+//            queue.forEachIndexed { idx, item ->
+//                Text(
+//                    text = "${idx + 1}. ${item.name} (${item.id})",
+//                    style = MaterialTheme.typography.bodyMedium,
+//                    modifier = Modifier.padding(start = 16.dp, bottom = 2.dp)
+//                )
+//            }
+//        }
+//    }
 
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
@@ -166,12 +207,24 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                 syncViewModel = syncViewModel,
                 modifier = Modifier.fillMaxSize(),
                 onMarkerClick = { peripheral ->
-                    println("Marker clicked: ${peripheral.intId}")
-                    if (peripheral != null) {
-                        mapViewModel.setCurrentBeaconId(peripheral.id)
-                    } else {
-                        mapViewModel.setCurrentBeaconId(null)
+                    println("Marker clicked: \\${peripheral.intId}")
+
+                    mapViewModel.setCurrentBeaconId(peripheral.id)
+
+                    // Add the audio to the playlist queue as a MediaItem
+                    val localized = allLocalizedPeripherals.find { it.peripheralId == peripheral.id }
+                    val audioUrl = localized?.descriptionAudioUrl
+                    if (!audioUrl.isNullOrBlank()) {
+                        val mediaItem = MediaItem(
+                            id = localized.peripheralId,
+                            url = audioUrl,
+                            duration = localized.descriptionAudioDuration,
+                            name = localized.name,
+                            type = "peripheral"
+                        )
+                        playlistService.addToQueue(mediaItem)
                     }
+
                 }
             )
         }
@@ -197,7 +250,8 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                 MapScreen(
                     mapViewModel = mapViewModel,
                     syncViewModel = syncViewModel,
-                    onShowSync = { showSyncScreen = true }
+                    onShowSync = { showSyncScreen = true },
+                    playlistService = playlistService
                 )
             }
             composable("guide") {

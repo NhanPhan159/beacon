@@ -23,13 +23,17 @@ import com.example.dnm_beacon.ui.components.bottomsheet.BottomSheetContent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.AppMode
+import com.example.dnm_beacon.services.MediaPlaylistService
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
     mapViewModel: MapViewModel,
     syncViewModel: SyncViewModel,
-    onShowSync: () -> Unit = {}
+    onShowSync: () -> Unit = {},
+    playlistService: MediaPlaylistService
 ) {
     var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
     var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
@@ -251,7 +255,8 @@ fun MapScreen(
                 onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
                 contentType = contentType,
                 onContentTypeChange = { newContentType -> contentType = newContentType },
-                currentFloor = currentFloor
+                currentFloor = currentFloor,
+                playlistService = playlistService
             )
         }
     }

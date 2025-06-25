@@ -27,6 +27,8 @@ import com.example.dnm_beacon.sync.database.PeripheralLocalization
 import com.example.dnm_beacon.ui.components.bottomsheet.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.dnm_beacon.services.MediaItem
+import com.example.dnm_beacon.services.MediaPlaylistService
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,7 +38,8 @@ fun StoryListBottomSheet(
     onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
     contentType: BottomSheetContent = BottomSheetContent.STORY_LIST,
     onContentTypeChange: (BottomSheetContent) -> Unit = {},
-    currentFloor: com.example.dnm_beacon.ui.map.Floor
+    currentFloor: com.example.dnm_beacon.ui.map.Floor,
+    playlistService: MediaPlaylistService
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -97,6 +100,7 @@ fun StoryListBottomSheet(
                 when {
                     minDistance <= mediumDistance && minDistance <= expandedDistance ->
                         BottomSheetSnapPoint.MINIMIZED
+
                     mediumDistance <= expandedDistance -> BottomSheetSnapPoint.MEDIUM
                     else -> BottomSheetSnapPoint.EXPANDED
                 }
@@ -135,23 +139,30 @@ fun StoryListBottomSheet(
     val playlistTitle = stringResource("playlist_title")
 
     // Sample playlist data (will be replaced with server data)
-    val playlistItems = remember(statusPlaying, statusWaiting) {
-        listOf(
+//    val queue = playlistService?.queue ?: emptyList()
+    val queue by playlistService.queueFlow.collectAsState()
+    val playlistItems = remember(queue, statusPlaying, statusWaiting) {
+        queue.mapIndexed { idx, item ->
             PlaylistItem(
-                "6. Địa chất khoáng sản",
-                statusPlaying,
-                "0:40 / 2:27",
-                0.30f,
-                true
-            ),
-            PlaylistItem(
-                "7. Đà Nẵng thời tiền - sơ sử",
-                statusWaiting,
-                "0:00 / 2:27",
-                0.0f,
-                false
+                title = item.name,
+                status = if (idx == 0) statusPlaying else statusWaiting,
+                duration = item.duration?.let {
+                    "${it / 60}:${
+                        (it % 60).toString().padStart(2, '0')
+                    }"
+                } ?: "",
+                progress = if (idx == 0) 0.3f else 0.0f, // TODO: replace with real progress if available
+                isPlaying = idx == 0 // Only first item is playing
             )
-        )
+        }
+    }
+
+    LaunchedEffect(playlistItems) {
+        // Log playlist items for debugging
+        println("StoryListBottomSheet: Loaded ${playlistItems.size} playlist items")
+        playlistItems.forEachIndexed { index, item ->
+            println("StoryListBottomSheet: Item $index: ${item.title}, Status: ${item.status}, Duration: ${item.duration}")
+        }
     }
 
     // Calculate items to show based on snap point (moved outside LazyColumn)
@@ -163,16 +174,10 @@ fun StoryListBottomSheet(
         }
     }
 
-    val playlistItemsToShow = remember(currentSnapPoint, playlistItems.size) {
-        when (currentSnapPoint) {
-            BottomSheetSnapPoint.MINIMIZED -> 1
-            BottomSheetSnapPoint.MEDIUM -> playlistItems.size
-            BottomSheetSnapPoint.EXPANDED -> playlistItems.size
-        }
-    }
-
     Surface(
-        modifier = Modifier.fillMaxWidth().height(animatedHeight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(animatedHeight),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         color = Color.White,
         shadowElevation = 8.dp
@@ -180,7 +185,8 @@ fun StoryListBottomSheet(
         Column {
             // Drag handle - optimized for performance
             Box(
-                Modifier.align(Alignment.CenterHorizontally)
+                Modifier
+                    .align(Alignment.CenterHorizontally)
                     .padding(top = 16.dp, bottom = 8.dp)
                     .pointerInput(Unit) {
                         detectDragGestures(
@@ -203,7 +209,8 @@ fun StoryListBottomSheet(
                     }
             ) {
                 Box(
-                    Modifier.width(40.dp)
+                    Modifier
+                        .width(40.dp)
                         .height(4.dp)
                         .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
                 )
@@ -228,7 +235,10 @@ fun StoryListBottomSheet(
 
             // Scrollable content with optimized item count
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 when (contentType) {
@@ -246,7 +256,8 @@ fun StoryListBottomSheet(
                             ) { localizedItem ->
                                 val index = localizedStoryItems.indexOf(localizedItem)
                                 // Use thumbnailSrc if not blank, else fallback to a placeholder
-                                val imageUrl = if (!localizedItem.thumbnailSrc.isNullOrBlank()) localizedItem.thumbnailSrc else null
+                                val imageUrl =
+                                    if (!localizedItem.thumbnailSrc.isNullOrBlank()) localizedItem.thumbnailSrc else null
                                 StoryListItem(
                                     title = localizedItem.name,
                                     duration = localizedItem.duration ?: "2 phút 27 giây",
@@ -258,9 +269,10 @@ fun StoryListBottomSheet(
                             }
                         }
                     }
+
                     BottomSheetContent.PLAYLIST -> {
                         items(
-                            items = playlistItems.take(playlistItemsToShow),
+                            items = playlistItems,
                             key = { it.title }
                         ) { item ->
                             PlaylistItemView(
