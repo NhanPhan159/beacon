@@ -28,13 +28,9 @@ import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.constants.AppConstants
+import com.example.dnm_beacon.sync.database.PeripheralLocalization
+import com.example.dnm_beacon.state.rememberLanguageCode
 import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.window.Dialog
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 
 val isSyncFile = true // Set to false to disable file syncing
 
@@ -46,9 +42,9 @@ private fun getSimulatedBeaconId(macAddress: String): String? {
     }
 
     return when (macAddress) {
-        "E0:99:1C:7C:C4:2C" -> "67e446d7c54e0185c564ea74"
-        "E3:3A:AC:3B:1D:6C" -> "67e44be7c54e0185c564eab1"
-        "DF:37:F1:78:7B:30" -> "67e44bc1c54e0185c564eaaf"
+        "E0:99:1C:7C:C4:2C" -> "67da7cbf521c3591bbea1a6f"
+        "E3:3A:AC:3B:1D:6C" -> "67da7cef521c3591bbea1a70"
+        "DF:37:F1:78:7B:30" -> "67da7d29521c3591bbea1a72"
         else -> null
     }
 }
@@ -68,9 +64,13 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
+    val scope = rememberCoroutineScope()
+    val langCode = rememberLanguageCode()
 
-    // State for beacon data
-    var currentBeacons by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
+    // State for beacon data - now using PeripheralLocalization
+    var currentBeacons by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
+    var rawBeaconResults by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
+    var allLocalizedPeripherals by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
 
     val navItems = listOf("home", "map", "guide")
 
@@ -82,32 +82,73 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                 beacons.forEach { beacon ->
                     Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
                 }
-                currentBeacons = beacons
+                rawBeaconResults = beacons
             }
+        }
+    }
+
+    // Fetch all localized peripherals when language changes
+    LaunchedEffect(langCode) {
+        try {
+            allLocalizedPeripherals = syncViewModel.getAllLocalizedPeripherals(langCode)
+        } catch (e: Exception) {
+            Log.e("MainNavScreen", "Error fetching allLocalizedPeripherals: ${e.message}")
+            allLocalizedPeripherals = emptyList()
+        }
+    }
+
+    // Fetch localized peripheral data when beacons change or language changes
+    LaunchedEffect(rawBeaconResults, allLocalizedPeripherals) {
+        if (rawBeaconResults.isNotEmpty()) {
+            try {
+                // Match beacons with localized peripherals by MAC address
+                val matchedLocalizations = mutableListOf<PeripheralLocalization>()
+
+                rawBeaconResults.forEach { beacon ->
+                    val simulatedBeaconId = getSimulatedBeaconId(beacon.macAddress)
+                    val beaconIdToSet = simulatedBeaconId ?: beacon.id
+
+                    // Find matching peripheral by MAC address
+                    val matchingPeripheral = allLocalizedPeripherals.find {
+                        it.peripheralId.equals(beaconIdToSet, ignoreCase = true)
+                    }
+
+                    if (matchingPeripheral != null) {
+                        matchedLocalizations.add(matchingPeripheral)
+                    } else {
+                        Log.d("MainNavScreen", "No matching peripheral found for beacon: ${beacon.macAddress}")
+                    }
+                }
+
+                currentBeacons = matchedLocalizations
+            } catch (e: Exception) {
+                Log.e("MainNavScreen", "Error matching localized peripherals: ${e.message}")
+                e.printStackTrace()
+            }
+        } else {
+            currentBeacons = emptyList()
         }
     }
 
     // Logic to set top beacon as currentBeaconId when beacons change
     LaunchedEffect(currentBeacons) {
         if (currentBeacons.isNotEmpty()) {
-            // Beacons are already sorted by RSSI (highest first) from DnmBeaconManager
-            val topRssiBeacon = currentBeacons.first()
+            // Get the first beacon (highest RSSI) from raw results
+            val topRssiBeacon = currentBeacons.firstOrNull()
 
-            // Check if this beacon has a simulation mapping
-            val simulatedBeaconId = getSimulatedBeaconId(topRssiBeacon.macAddress)
-            val beaconIdToSet = simulatedBeaconId ?: topRssiBeacon.id
+            if (topRssiBeacon != null) {
+                val beaconIdToSet = topRssiBeacon.peripheralId
 
-            Log.d("MainNavScreen", "Setting top RSSI beacon as current: ID=${topRssiBeacon.id}, MAC=${topRssiBeacon.macAddress}, RSSI=${topRssiBeacon.rssi}, Distance=${topRssiBeacon.distance}m")
-            if (simulatedBeaconId != null) {
-                Log.d("MainNavScreen", "Using simulated beacon ID: $simulatedBeaconId")
+                DevUtils.logI("MainNavScreen", "Setting current beacon ID to: $beaconIdToSet")
+                mapViewModel.setCurrentBeaconId(beaconIdToSet)
             }
-            mapViewModel.setCurrentBeaconId(beaconIdToSet)
         } else {
             // Clear current beacon if no beacons are found
             Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
             mapViewModel.setCurrentBeaconId(null)
         }
     }
+
 
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
@@ -123,7 +164,6 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             MapComponent(
                 mapViewModel = mapViewModel,
                 syncViewModel = syncViewModel,
-                currentBeacons = currentBeacons,
                 modifier = Modifier.fillMaxSize(),
                 onMarkerClick = { peripheral ->
                     println("Marker clicked: ${peripheral.intId}")

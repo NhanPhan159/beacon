@@ -150,6 +150,7 @@ class SyncViewModel(
 
         // Load from database and cache
         val localizedPeripherals = syncRepository.getAllLocalizedPeripherals(languageCode)
+
         _localizedPeripheralCache[languageCode] = localizedPeripherals
         Log.d(TAG, "Loaded ${localizedPeripherals.size} localized peripherals for $languageCode from database")
 
