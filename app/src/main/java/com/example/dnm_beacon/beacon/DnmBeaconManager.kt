@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.lifecycle.MutableLiveData
 import com.example.dnm_beacon.beacon.config.ScanConfig
 import com.example.dnm_beacon.beacon.models.BeaconResult

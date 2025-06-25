@@ -3,6 +3,7 @@ package com.example.dnm_beacon.ui.screens
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -11,9 +12,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.dnm_beacon.R
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -83,12 +87,12 @@ fun MainNavScreen() {
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .padding(bottom = 24.dp, start = 40.dp, end = 40.dp)
                 .height(64.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(30.dp),
                 shadowElevation = 8.dp,
                 color = MaterialTheme.colorScheme.background,
                 modifier = Modifier
@@ -105,16 +109,28 @@ fun MainNavScreen() {
                             restoreState = true
                         }
                     },
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 0.dp)
                 )
             }
             Spacer(Modifier.width(16.dp))
-            FloatingActionButton(
+            Surface(
                 onClick = { showSheet = true },
-                modifier = Modifier
-                    .size(64.dp)
+                modifier = Modifier.size(64.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = Color.White,
+                shadowElevation = 8.dp
             ) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Open Sheet")
+                Box(
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.chatbot_icon),
+                        contentDescription = "Open Chatbot",
+                        modifier = Modifier.size(32.dp),
+                        tint = Color.Unspecified
+                    )
+                }
             }
         }
 
@@ -148,15 +164,5 @@ fun MainNavScreen() {
 @Preview
 @Composable
 fun MainPreview() {
-    val context = LocalContext.current
-    val navController = rememberNavController()
-    val mapViewModel = remember { MapViewModel() }
-    val syncViewModel = remember { SyncViewModel(context) }
-
-    HomeScreen(
-        navController = navController,
-        mapViewModel = mapViewModel,
-        syncViewModel = syncViewModel,
-        onNavigateToMap = {}
-    )
+    MainNavScreen()
 }
