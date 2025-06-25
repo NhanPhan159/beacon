@@ -29,7 +29,7 @@ class SyncRepository(
     companion object {
         private const val TAG = "SyncRepository"
         private const val DATABASE_NAME = "dnm-beacon"
-        private const val MAX_CONCURRENT_DOWNLOADS = 10
+        private const val MAX_CONCURRENT_DOWNLOADS = 20
         private const val BATCH_SIZE = 50
     }
 
