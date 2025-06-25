@@ -217,9 +217,9 @@ fun MapComponent(
 
     if (mapState.isMapVisible) {
         MapboxMap(
-            modifier = modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.7f),
+            modifier = modifier.fillMaxSize(),
+//                .fillMaxWidth()
+//                .fillMaxHeight(0.7f),
             mapViewportState = mapViewportState,
             mapState = rememberMapState {
                 gesturesSettings = GesturesSettings { rotateEnabled = false }

@@ -42,19 +42,21 @@ fun MainNavScreen() {
     val navItems = listOf("home", "map", "guide")
 
     Box(Modifier.fillMaxSize()) {
-        MapComponent(
-            mapViewModel = mapViewModel,
-            syncViewModel = syncViewModel,
-            modifier = Modifier.fillMaxSize(),
-            onMarkerClick = { peripheral ->
-                println("Marker clicked: ${peripheral.intId}")
-                if (peripheral != null) {
-                    mapViewModel.setCurrentBeaconId(peripheral.id)
-                } else {
-                    mapViewModel.setCurrentBeaconId(null)
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
+            MapComponent(
+                mapViewModel = mapViewModel,
+                syncViewModel = syncViewModel,
+                modifier = Modifier.fillMaxSize(),
+                onMarkerClick = { peripheral ->
+                    println("Marker clicked: ${peripheral.intId}")
+                    if (peripheral != null) {
+                        mapViewModel.setCurrentBeaconId(peripheral.id)
+                    } else {
+                        mapViewModel.setCurrentBeaconId(null)
+                    }
                 }
-            }
-        )
+            )
+        }
 
         NavHost(
             navController = navController,
