@@ -17,18 +17,21 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.dnm_beacon.beacon.DnmBeaconManager
+import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.ui.components.BottomNavBar
 import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
+import android.util.Log
 
 val isSyncFile = false // Set to false to disable file syncing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainNavScreen() {
+fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState()
     var showSheet by remember { mutableStateOf(false) }
@@ -39,13 +42,45 @@ fun MainNavScreen() {
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
 
+    // State for beacon data
+    var currentBeacons by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
+
     val navItems = listOf("home", "map", "guide")
+
+    // Observe beacon data if beaconManager is provided
+    beaconManager?.let { manager ->
+        LaunchedEffect(manager) {
+            manager.beaconsLiveData.observeForever { beacons ->
+                Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
+                beacons.forEach { beacon ->
+                    Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+                }
+                currentBeacons = beacons
+            }
+        }
+    }
+
+    // Logic to set top beacon as currentBeaconId when beacons change
+    LaunchedEffect(currentBeacons) {
+        if (currentBeacons.isNotEmpty()) {
+            // Beacons are already sorted by RSSI (highest first) from DnmBeaconManager
+            val topRssiBeacon = currentBeacons.first()
+
+            Log.d("MainNavScreen", "Setting top RSSI beacon as current: ID=${topRssiBeacon.id}, RSSI=${topRssiBeacon.rssi}, Distance=${topRssiBeacon.distance}m")
+            mapViewModel.setCurrentBeaconId(topRssiBeacon.id)
+        } else {
+            // Clear current beacon if no beacons are found
+            Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
+            mapViewModel.setCurrentBeaconId(null)
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
             MapComponent(
                 mapViewModel = mapViewModel,
                 syncViewModel = syncViewModel,
+                currentBeacons = currentBeacons,
                 modifier = Modifier.fillMaxSize(),
                 onMarkerClick = { peripheral ->
                     println("Marker clicked: ${peripheral.intId}")
