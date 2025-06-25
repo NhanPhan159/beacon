@@ -49,7 +49,15 @@ fun MainNavScreen() {
         MapComponent(
             mapViewModel = mapViewModel,
             syncViewModel = syncViewModel,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            onMarkerClick = { peripheral ->
+                println("Marker clicked: ${peripheral.intId}")
+                if (peripheral != null) {
+                    mapViewModel.setCurrentBeaconId(peripheral.id)
+                } else {
+                    mapViewModel.setCurrentBeaconId(null)
+                }
+            }
         )
 
         NavHost(
