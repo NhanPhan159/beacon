@@ -29,9 +29,25 @@ import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
+import com.example.dnm_beacon.constants.AppConstants
 import android.util.Log
 
 val isSyncFile = false // Set to false to disable file syncing
+
+// Simulation mapping for specific MAC addresses (only in development mode)
+private fun getSimulatedBeaconId(macAddress: String): String? {
+    // Only apply simulation in development mode
+    if (!AppConstants.isDev) {
+        return null
+    }
+
+    return when (macAddress) {
+        "E0:99:1C:7C:C4:2C" -> "67e446d7c54e0185c564ea74"
+        "E3:3A:AC:3B:1D:6C" -> "67e44be7c54e0185c564eab1"
+        "DF:37:F1:78:7B:30" -> "67e44bc1c54e0185c564eaaf"
+        else -> null
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,8 +86,15 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             // Beacons are already sorted by RSSI (highest first) from DnmBeaconManager
             val topRssiBeacon = currentBeacons.first()
 
-            Log.d("MainNavScreen", "Setting top RSSI beacon as current: ID=${topRssiBeacon.id}, RSSI=${topRssiBeacon.rssi}, Distance=${topRssiBeacon.distance}m")
-            mapViewModel.setCurrentBeaconId(topRssiBeacon.id)
+            // Check if this beacon has a simulation mapping
+            val simulatedBeaconId = getSimulatedBeaconId(topRssiBeacon.macAddress)
+            val beaconIdToSet = simulatedBeaconId ?: topRssiBeacon.id
+
+            Log.d("MainNavScreen", "Setting top RSSI beacon as current: ID=${topRssiBeacon.id}, MAC=${topRssiBeacon.macAddress}, RSSI=${topRssiBeacon.rssi}, Distance=${topRssiBeacon.distance}m")
+            if (simulatedBeaconId != null) {
+                Log.d("MainNavScreen", "Using simulated beacon ID: $simulatedBeaconId")
+            }
+            mapViewModel.setCurrentBeaconId(beaconIdToSet)
         } else {
             // Clear current beacon if no beacons are found
             Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
