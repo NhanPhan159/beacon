@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +29,12 @@ import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.constants.AppConstants
 import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.window.Dialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 
 val isSyncFile = true // Set to false to disable file syncing
 
@@ -50,8 +57,11 @@ private fun getSimulatedBeaconId(macAddress: String): String? {
 @Composable
 fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState()
-    var showSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = false, // Always fully expand, skip the half-expanded state
+        confirmValueChange = { false } // Prevent dismiss by drag
+    )
+    var isSheetVisible by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
     var showSyncScreen by remember { mutableStateOf(false) }
     var showDatabaseDataScreen by remember { mutableStateOf(false) }
@@ -99,7 +109,16 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                if (isSheetVisible) Color.Black.copy(alpha = 0.4f) else Color.Transparent
+            )
+    ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
             MapComponent(
                 mapViewModel = mapViewModel,
@@ -181,7 +200,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             }
             Spacer(Modifier.width(16.dp))
             Surface(
-                onClick = { showSheet = true },
+                onClick = { isSheetVisible = true },
                 modifier = Modifier.size(64.dp),
                 shape = androidx.compose.foundation.shape.CircleShape,
                 color = Color.White,
@@ -201,12 +220,24 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             }
         }
 
-        if (showSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showSheet = false },
-                sheetState = sheetState
+        // Bottom sheet always present, only animates in/out
+        AnimatedVisibility(
+            visible = isSheetVisible,
+            enter = slideInVertically(animationSpec = tween(300)) { it },
+            exit = slideOutVertically(animationSpec = tween(300)) { it },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                color = Color.White,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(screenHeight * 1f)
             ) {
-                BottomSheetContent()
+                BottomSheetContent(
+                    onClose = { isSheetVisible = false }
+                )
             }
         }
 
