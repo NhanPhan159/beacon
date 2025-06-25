@@ -77,8 +77,14 @@ class DnmBeaconManager(
     private fun scheduleUpdate() {
         updateRunnable?.let { handler.removeCallbacks(it) }
 
+        if( updateRunnable != null) {
+            Log.d("DnmBeaconManager", "Update already scheduled, rescheduling")
+            return;
+        }
+
         updateRunnable = Runnable {
             updateBeaconResults()
+            updateRunnable = null
         }
 
         handler.postDelayed(updateRunnable!!, config.updateInterval)
