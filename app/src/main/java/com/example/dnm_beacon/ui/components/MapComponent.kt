@@ -33,14 +33,17 @@ import kotlinx.coroutines.async
 fun MapComponent(
     mapViewModel: MapViewModel,
     syncViewModel: com.example.dnm_beacon.sync.SyncViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMarkerClick: (Peripheral) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    
+
     // Capture all states at once to minimize recomposition
     val mapState by remember {
         derivedStateOf {
+            // Explicitly read currentBeaconId to ensure dependency tracking
+            val beaconId = mapViewModel.currentBeaconId.value
             MapComponentState(
                 cameraPosition = mapViewModel.cameraPosition.value,
                 isMapVisible = mapViewModel.isMapVisible.value,
@@ -51,11 +54,13 @@ fun MapComponent(
                 tourProgress = mapViewModel.tourProgress.value,
                 peripheralRenderingMode = mapViewModel.peripheralRenderingMode.value,
                 shouldShowRouteLines = mapViewModel.shouldShowRouteLines.value,
-                shouldShowRouteProgress = mapViewModel.shouldShowRouteProgress.value
+                shouldShowRouteProgress = mapViewModel.shouldShowRouteProgress.value,
+                currentBeaconId = beaconId
             )
         }
     }
-    
+
+
     // Map sources - create once and reuse
     val mapSources = remember {
         MapSources(
@@ -64,13 +69,23 @@ fun MapComponent(
             routeLineSource = RouteLineSource(context)
         )
     }
-    
+
+    LaunchedEffect(mapState) {
+        // Log current state for debugging
+        println("Current beacon ID: ${mapState.currentBeaconId}")
+    }
+
+    // Specific effect to watch currentBeaconId changes
+    LaunchedEffect(mapState.currentBeaconId) {
+        println("MapComponent: currentBeaconId changed to: ${mapState.currentBeaconId}")
+    }
+
     var isMapInitialized by remember { mutableStateOf(false) }
-    
+
     // Background data loading state
     var peripheralData by remember { mutableStateOf(PeripheralData()) }
     var isLoadingFloorData by remember { mutableStateOf(false) }
-    
+
     // Pre-load all peripherals and initial floor data - completely non-blocking
     LaunchedEffect(Unit) {
         // Launch immediately without waiting - don't block UI
@@ -79,10 +94,10 @@ fun MapComponent(
                 // Load both all peripherals and current floor peripherals in parallel
                 val allPeripheralsDeferred = async { syncViewModel.getAllPeripherals() }
                 val floorPeripheralsDeferred = async { syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level) }
-                
+
                 val allPeripherals = allPeripheralsDeferred.await()
                 val floorPeripherals = floorPeripheralsDeferred.await()
-                
+
                 // Only update if we actually got data
                 if (allPeripherals.isNotEmpty() || floorPeripherals.isNotEmpty()) {
                     withContext(Dispatchers.Main) {
@@ -99,17 +114,17 @@ fun MapComponent(
         }
         // Return immediately without waiting for the coroutine to complete
     }
-    
+
     // Background floor data loading - when floor changes
     LaunchedEffect(mapState.currentFloor) {
         // Immediately clear current floor data and set loading state
         isLoadingFloorData = true
         peripheralData = peripheralData.copy(floorBased = emptyList())
-        
+
         // Fire and forget with small delay to not interfere with navigation
         scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(50) // Small delay to let navigation complete
-            
+
             try {
                 val floorPeripherals = syncViewModel.getPeripheralsByFloor(mapState.currentFloor.level)
                 withContext(Dispatchers.Main) {
@@ -124,14 +139,14 @@ fun MapComponent(
             }
         }
     }
-    
+
     // Background tour data loading - only when route changes
     LaunchedEffect(mapState.currentRoute) {
         if (peripheralData.all.isNotEmpty()) {
             val currentRoute = mapState.currentRoute
             scope.launch(Dispatchers.Default) {
                 kotlinx.coroutines.delay(50) // Small delay
-                
+
                 try {
                     val tourPeripherals = if (currentRoute != null) {
                         // Use cached all peripherals and filter in background
@@ -142,7 +157,7 @@ fun MapComponent(
                     } else {
                         emptyList()
                     }
-                    
+
                     withContext(Dispatchers.Main) {
                         peripheralData = peripheralData.copy(tourBased = tourPeripherals)
                     }
@@ -152,7 +167,7 @@ fun MapComponent(
             }
         }
     }
-    
+
     // Memoized current peripherals calculation - no database calls here
     val currentPeripherals = remember(peripheralData, mapState.peripheralRenderingMode, isLoadingFloorData) {
         val result = when (mapState.peripheralRenderingMode) {
@@ -170,7 +185,7 @@ fun MapComponent(
     LaunchedEffect(currentPeripherals) {
         println("MapComponent: Current peripherals updated: ${currentPeripherals.size}")
     }
-    
+
     val mapViewportState = rememberMapViewportState {
         setCameraOptions {
             center(MapConstants.museumCenter)
@@ -185,7 +200,7 @@ fun MapComponent(
     LaunchedEffect(mapState.cameraPosition) {
         // Small delay to ensure navigation animation completes first
         kotlinx.coroutines.delay(50)
-        
+
         scope.launch(Dispatchers.Main) {
             try {
                 mapViewportState.setCameraOptions {
@@ -199,7 +214,7 @@ fun MapComponent(
             }
         }
     }
-    
+
     if (mapState.isMapVisible) {
         MapboxMap(
             modifier = modifier
@@ -216,7 +231,20 @@ fun MapComponent(
                 MapStyle(style = MapConstants.MAP_STYLE_EMPTY)
             },
             onMapClickListener = { point ->
-                false
+                // Handle marker click
+                val clickedPeripheral = mapSources.peripheralMarkerSource.handleMarkerClick(
+                    point,
+                    currentPeripherals,
+                    mapState.currentFloorData
+                )
+                if (clickedPeripheral != null) {
+                    onMarkerClick(clickedPeripheral)
+                    println("MapComponent: Marker click handled: true, peripheral: ${clickedPeripheral.id}")
+                    true
+                } else {
+                    println("MapComponent: Marker click handled: false")
+                    false
+                }
             }
         ) {
             // Single MapEffect for initialization - runs in background
@@ -226,11 +254,11 @@ fun MapComponent(
                     scope.launch(Dispatchers.Default) {
                         try {
                             val mapboxMap = mapView.mapboxMap
-                            
+
                             // Set camera bounds in background
                             val (southwest, northeast) = MapConstants.getMuseumBounds(mapState.currentFloorData)
                             val coordinateBounds = CoordinateBounds(southwest, northeast)
-                            
+
                             withContext(Dispatchers.Main) {
                                 try {
                                     mapboxMap.setBounds(
@@ -240,15 +268,16 @@ fun MapComponent(
                                             .maxZoom(MapConstants.MAX_ZOOM)
                                             .build()
                                     )
-                                    
+
                                     // Add initial overlays on main thread
                                     mapSources.floorImageSource.addFloorImageToMap(mapboxMap, mapState.currentFloorData)
                                     mapSources.peripheralMarkerSource.addPeripheralMarkersToMap(
-                                        mapboxMap, 
-                                        currentPeripherals, 
-                                        mapState.currentFloorData
+                                        mapboxMap,
+                                        currentPeripherals,
+                                        mapState.currentFloorData,
+                                        mapState.currentBeaconId
                                     )
-                                    
+
                                     isMapInitialized = true
                                 } catch (e: Exception) {
                                     // Silently handle map setup errors
@@ -263,21 +292,22 @@ fun MapComponent(
                     // Return immediately without waiting
                 }
             }
-            
+
             // Consolidated MapEffect for updates - immediate for peripheral clearing, deferred for other updates
-            MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible, isLoadingFloorData) { mapView ->
+            MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible, isLoadingFloorData, mapState.currentBeaconId) { mapView ->
                 if (isMapInitialized) {
                     // If we're loading floor data, immediately clear markers
                     if (isLoadingFloorData) {
                         scope.launch(Dispatchers.Main) {
                             try {
                                 mapSources.peripheralMarkerSource.updatePeripheralMarkers(
-                                    mapView.mapboxMap, 
-                                    emptyList(), // Clear markers immediately
-                                    mapState.currentFloorData
+                                    mapView.mapboxMap,
+                                    emptyList(),
+                                    mapState.currentFloorData,
+                                    mapState.currentBeaconId
                                 )
                             } catch (e: Exception) {
-                                println("MapComponent: Clear markers error: ${e.message}")
+                                println("MapComponent: Clear markers error: "+e.message)
                             }
                         }
                     } else {
@@ -285,35 +315,36 @@ fun MapComponent(
                         scope.launch(Dispatchers.Default) {
                             // Small delay to ensure navigation completes first (only for non-clearing updates)
                             kotlinx.coroutines.delay(16) // One frame delay
-                            
+
                             try {
                                 withContext(Dispatchers.Main) {
                                     try {
                                         mapSources.floorImageSource.switchFloor(mapView.mapboxMap, mapState.currentFloorData)
                                         mapSources.peripheralMarkerSource.updatePeripheralMarkers(
-                                            mapView.mapboxMap, 
-                                            currentPeripherals, 
-                                            mapState.currentFloorData
+                                            mapView.mapboxMap,
+                                            currentPeripherals,
+                                            mapState.currentFloorData,
+                                            mapState.currentBeaconId
                                         )
                                         mapSources.floorImageSource.setFloorImageVisibility(mapView.mapboxMap, mapState.isFloorImageVisible)
                                     } catch (e: Exception) {
                                         // Silently handle update errors
-                                        println("MapComponent: Map update error: ${e.message}")
+                                        println("MapComponent: Map update error: "+e.message)
                                     }
                                 }
                             } catch (e: Exception) {
-                                println("MapComponent: Background update error: ${e.message}")
+                                println("MapComponent: Background update error: "+e.message)
                             }
                         }
                     }
                 }
             }
-            
+
             // Route visualization - completely deferred
             MapEffect(
-                mapState.shouldShowRouteLines, 
-                mapState.shouldShowRouteProgress, 
-                mapState.currentRoute, 
+                mapState.shouldShowRouteLines,
+                mapState.shouldShowRouteProgress,
+                mapState.currentRoute,
                 mapState.tourProgress,
                 peripheralData.all
             ) { mapView ->
@@ -321,10 +352,10 @@ fun MapComponent(
                     // Fire and forget with small delay
                     scope.launch(Dispatchers.Default) {
                         kotlinx.coroutines.delay(16) // One frame delay
-                        
+
                         try {
                             val route = mapState.currentRoute
-                            
+
                             withContext(Dispatchers.Main) {
                                 try {
                                     if (mapState.shouldShowRouteLines && route != null) {
@@ -334,7 +365,7 @@ fun MapComponent(
                                             peripheralData.all,
                                             mapState.currentFloorData
                                         )
-                                        
+
                                         // Update progress if needed
                                         if (mapState.shouldShowRouteProgress && mapState.tourProgress != null) {
                                             val tourProgress = mapState.tourProgress
@@ -361,6 +392,24 @@ fun MapComponent(
                     }
                 }
             }
+
+            // Separate MapEffect for currentBeaconId changes - more efficient icon-only update
+            MapEffect(mapState.currentBeaconId, currentPeripherals) { mapView ->
+                if (isMapInitialized && currentPeripherals.isNotEmpty()) {
+                    println("MapComponent: currentBeaconId changed, updating marker icons")
+                    scope.launch(Dispatchers.Main) {
+                        try {
+                            mapSources.peripheralMarkerSource.updateMarkerIcons(
+                                mapView.mapboxMap,
+                                currentPeripherals,
+                                mapState.currentBeaconId
+                            )
+                        } catch (e: Exception) {
+                            println("MapComponent: Marker icon update error: ${e.message}")
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -376,7 +425,8 @@ private data class MapComponentState(
     val tourProgress: com.example.dnm_beacon.models.TourProgress?,
     val peripheralRenderingMode: PeripheralRenderingMode,
     val shouldShowRouteLines: Boolean,
-    val shouldShowRouteProgress: Boolean
+    val shouldShowRouteProgress: Boolean,
+    val currentBeaconId: String?
 )
 
 private data class PeripheralData(
@@ -389,4 +439,4 @@ private data class MapSources(
     val floorImageSource: FloorImageSource,
     val peripheralMarkerSource: PeripheralMarkerSource,
     val routeLineSource: RouteLineSource
-) 
+)
