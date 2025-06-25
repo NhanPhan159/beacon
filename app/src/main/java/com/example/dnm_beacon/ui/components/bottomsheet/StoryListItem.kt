@@ -14,47 +14,87 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import coil.compose.AsyncImage
 
 @Composable
 fun StoryListItem(
     title: String,
     duration: String,
-    sectionName: String
+    sectionName: String,
+    imageUrl: String? = null,
+    isSelected: Boolean = false,
+    isActive: Boolean = false
 ) {
+    val borderColor = when {
+        isSelected -> Color(0xFF9C4DFF) // Purple border for selected
+        isActive -> Color(0xFFFFA726) // Orange border for active
+        else -> Color.Transparent
+    }
+    val borderWidth = if (isSelected || isActive) 2.dp else 0.dp
+    val shadowColor = when {
+        isActive -> Color(0x33FFA726) // Orange shadow for active
+        isSelected -> Color(0x339C4DFF) // Purple shadow for selected
+        else -> Color(0x1A000000) // Subtle gray shadow for normal state
+    }
+    val shadowElevation = when {
+        isActive -> 12.dp
+        isSelected -> 10.dp
+        else -> 6.dp
+    }
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF5F5F5),
-        shadowElevation = 2.dp,
+        color = Color.White,
+        shadowElevation = shadowElevation,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .shadow(shadowElevation, RoundedCornerShape(16.dp), ambientColor = shadowColor, spotColor = shadowColor)
+//            .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, RoundedCornerShape(16.dp)) else Modifier)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
-            )
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    modifier = Modifier.clip(RoundedCornerShape(0f))
+                        .size(48.dp),
+                    contentScale = ContentScale.FillBounds
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = duration,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = Color.Gray
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = sectionName,
-                        fontSize = 12.sp,
-                        color = Color(0xFFFFA726)
+                        fontSize = 13.sp,
+                        color = Color(0xFF757575)
                     )
                 }
             }
@@ -75,19 +115,19 @@ fun StoryListItemSkeleton() {
         ),
         label = "shimmer_progress"
     )
-    
+
     val shimmerColors = listOf(
         Color(0xFFE0E0E0),
         Color(0xFFF0F0F0),
         Color(0xFFE0E0E0)
     )
-    
+
     val brush = Brush.linearGradient(
         colors = shimmerColors,
         start = Offset(shimmerProgress * 300f - 100f, 0f),
         end = Offset(shimmerProgress * 300f + 100f, 100f)
     )
-    
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFFF5F5F5),
@@ -136,4 +176,4 @@ fun StoryListItemSkeleton() {
             }
         }
     }
-} 
+}
