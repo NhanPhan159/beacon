@@ -31,6 +31,12 @@ import com.example.dnm_beacon.constants.AppConstants
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
 import com.example.dnm_beacon.state.rememberLanguageCode
 import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.dnm_beacon.services.MediaItem
+import com.example.dnm_beacon.services.MediaPlaylistService
 import com.example.dnm_beacon.utils.DevUtils
 import kotlinx.coroutines.processNextEventInCurrentThread
 import kotlinx.coroutines.launch
@@ -333,7 +339,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         }
 
         // Bottom sheet always present, only animates in/out
-        AnimatedVisibility(
+        AnimatedVisibility (
             visible = isSheetVisible,
             enter = slideInVertically(animationSpec = tween(300)) { it },
             exit = slideOutVertically(animationSpec = tween(300)) { it },
