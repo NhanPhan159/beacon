@@ -10,8 +10,12 @@ import kotlinx.coroutines.flow.asStateFlow
 class MediaPlaylistService(private val context: Context) {
     private val _queue = ArrayDeque<MediaItem>()
     private val _queueFlow = MutableStateFlow<List<MediaItem>>(emptyList())
+    private val _currentItem = MutableStateFlow<MediaItem?>(null)
+
     val queueFlow: StateFlow<List<MediaItem>> = _queueFlow.asStateFlow()
+    val currentItem: StateFlow<MediaItem?> = _currentItem.asStateFlow()
     val queue: List<MediaItem> get() = _queue.toList()
+
     private var mediaPlayer: MediaPlayer? = null
     private var isPlaying: Boolean = false
     private var onStateChanged: ((isPlaying: Boolean, currentItem: MediaItem?) -> Unit)? = null
@@ -51,6 +55,7 @@ class MediaPlaylistService(private val context: Context) {
     fun clearQueue() {
         _queue.clear()
         _queueFlow.value = _queue.toList()
+        _currentItem.value = null
         Log.d("MediaPlaylistService", "Queue after clearQueue: $_queue")
         stop()
     }
@@ -60,6 +65,7 @@ class MediaPlaylistService(private val context: Context) {
         mediaPlayer?.release()
         mediaPlayer = null
         isPlaying = false
+        _currentItem.value = null
         onStateChanged?.invoke(false, null)
     }
 
@@ -73,11 +79,13 @@ class MediaPlaylistService(private val context: Context) {
                 mp.setDataSource(nextItem.url)
                 mp.setOnPreparedListener { player ->
                     isPlaying = true
+                    _currentItem.value = nextItem
                     player.start()
                     onStateChanged?.invoke(true, nextItem)
                 }
                 mp.setOnCompletionListener {
                     isPlaying = false
+                    _currentItem.value = null
                     onStateChanged?.invoke(false, nextItem)
                     _queue.removeFirstOrNull()
                     _queueFlow.value = _queue.toList()
@@ -86,6 +94,7 @@ class MediaPlaylistService(private val context: Context) {
                 }
                 mp.setOnErrorListener { _, _, _ ->
                     isPlaying = false
+                    _currentItem.value = null
                     onStateChanged?.invoke(false, nextItem)
                     _queue.removeFirstOrNull()
                     _queueFlow.value = _queue.toList()
@@ -98,6 +107,7 @@ class MediaPlaylistService(private val context: Context) {
             } catch (e: Exception) {
                 e.printStackTrace()
                 isPlaying = false
+                _currentItem.value = null
                 onStateChanged?.invoke(false, nextItem)
                 _queue.removeFirstOrNull()
                 _queueFlow.value = _queue.toList()
@@ -106,6 +116,7 @@ class MediaPlaylistService(private val context: Context) {
             }
         } else {
             isPlaying = false
+            _currentItem.value = null
             onStateChanged?.invoke(false, null)
         }
     }
@@ -117,5 +128,6 @@ class MediaPlaylistService(private val context: Context) {
         mediaPlayer?.release()
         mediaPlayer = null
         isPlaying = false
+        _currentItem.value = null
     }
 }

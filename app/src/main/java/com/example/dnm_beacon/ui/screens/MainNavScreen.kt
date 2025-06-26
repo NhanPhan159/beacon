@@ -84,6 +84,23 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         }
     }
 
+    val currentItemAudio = playlistService.currentItem.collectAsState()
+
+    // Debug log for current audio changes
+    LaunchedEffect(currentItemAudio.value) {
+        currentItemAudio.value?.let { item ->
+            Log.d("MainNavScreen", "Current audio changed to: ${item.name} (${item.id})")
+        } ?: run {
+            Log.d("MainNavScreen", "Current audio cleared")
+        }
+    }
+
+    // Debug log for MapComponent currentAudioId parameter
+    LaunchedEffect(currentItemAudio.value) {
+        val audioId = currentItemAudio.value?.id
+        Log.d("MainNavScreen", "MapComponent currentAudioId parameter: $audioId")
+    }
+
     // Observe beacon data if beaconManager is provided
     beaconManager?.let { manager ->
         LaunchedEffect(manager) {
@@ -206,6 +223,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                 mapViewModel = mapViewModel,
                 syncViewModel = syncViewModel,
                 modifier = Modifier.fillMaxSize(),
+                 currentAudioId = currentItemAudio.value?.id,
                 onMarkerClick = { peripheral ->
                     println("Marker clicked: \\${peripheral.intId}")
 

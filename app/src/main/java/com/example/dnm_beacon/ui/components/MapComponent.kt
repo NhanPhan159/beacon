@@ -38,7 +38,8 @@ fun MapComponent(
     mapViewModel: MapViewModel,
     syncViewModel: com.example.dnm_beacon.sync.SyncViewModel,
     modifier: Modifier = Modifier,
-    onMarkerClick: (Peripheral) -> Unit
+    onMarkerClick: (Peripheral) -> Unit,
+    currentAudioId: String? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -60,6 +61,7 @@ fun MapComponent(
                 shouldShowRouteLines = mapViewModel.shouldShowRouteLines.value,
                 shouldShowRouteProgress = mapViewModel.shouldShowRouteProgress.value,
                 currentBeaconId = beaconId,
+                currentAudioId = currentAudioId
             )
         }
     }
@@ -84,7 +86,21 @@ fun MapComponent(
         DevUtils.println("MapComponent: currentBeaconId changed to: ${mapState.currentBeaconId}")
     }
 
+    // Specific effect to watch currentAudioId changes
+    LaunchedEffect(currentAudioId) {
+        DevUtils.println("MapComponent: currentAudioId changed to: $currentAudioId")
+    }
+
     var isMapInitialized by remember { mutableStateOf(false) }
+
+    // Create a separate state for currentAudioId to ensure proper tracking
+    var currentAudioIdState by remember { mutableStateOf(currentAudioId) }
+
+    // Update currentAudioIdState when currentAudioId parameter changes
+    LaunchedEffect(currentAudioId) {
+        currentAudioIdState = currentAudioId
+        DevUtils.println("MapComponent: currentAudioIdState updated to: $currentAudioId")
+    }
 
     // Background data loading state
     var peripheralData by remember { mutableStateOf(PeripheralData()) }
@@ -279,7 +295,8 @@ fun MapComponent(
                                         mapboxMap,
                                         currentPeripherals,
                                         mapState.currentFloorData,
-                                        mapState.currentBeaconId
+                                        mapState.currentBeaconId,
+                                        currentAudioIdState
                                     )
 
                                     isMapInitialized = true
@@ -298,7 +315,7 @@ fun MapComponent(
             }
 
             // Consolidated MapEffect for updates - immediate for peripheral clearing, deferred for other updates
-            MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible, isLoadingFloorData, mapState.currentBeaconId) { mapView ->
+            MapEffect(mapState.currentFloor, currentPeripherals, mapState.isFloorImageVisible, isLoadingFloorData, mapState.currentBeaconId, currentAudioIdState) { mapView ->
                 if (isMapInitialized) {
                     // If we're loading floor data, immediately clear markers
                     if (isLoadingFloorData) {
@@ -308,7 +325,8 @@ fun MapComponent(
                                     mapView.mapboxMap,
                                     emptyList(),
                                     mapState.currentFloorData,
-                                    mapState.currentBeaconId
+                                    mapState.currentBeaconId,
+                                    currentAudioIdState
                                 )
                             } catch (e: Exception) {
                                 println("MapComponent: Clear markers error: "+e.message)
@@ -328,7 +346,8 @@ fun MapComponent(
                                             mapView.mapboxMap,
                                             currentPeripherals,
                                             mapState.currentFloorData,
-                                            mapState.currentBeaconId
+                                            mapState.currentBeaconId,
+                                            currentAudioIdState
                                         )
                                         mapSources.floorImageSource.setFloorImageVisibility(mapView.mapboxMap, mapState.isFloorImageVisible)
                                     } catch (e: Exception) {
@@ -397,16 +416,17 @@ fun MapComponent(
                 }
             }
 
-            // Separate MapEffect for currentBeaconId changes - more efficient icon-only update
-            MapEffect(mapState.currentBeaconId, currentPeripherals) { mapView ->
+            // Separate MapEffect for currentBeaconId and currentAudioId changes - more efficient icon-only update
+            MapEffect(mapState.currentBeaconId, currentAudioIdState, currentPeripherals) { mapView ->
                 if (isMapInitialized && currentPeripherals.isNotEmpty()) {
-                    println("MapComponent: currentBeaconId changed, updating marker icons")
+                    println("MapComponent: currentBeaconId or currentAudioId changed, updating marker icons")
                     scope.launch(Dispatchers.Main) {
                         try {
                             mapSources.peripheralMarkerSource.updateMarkerIcons(
                                 mapView.mapboxMap,
                                 currentPeripherals,
-                                mapState.currentBeaconId
+                                mapState.currentBeaconId,
+                                currentAudioIdState
                             )
                         } catch (e: Exception) {
                             println("MapComponent: Marker icon update error: ${e.message}")
@@ -431,6 +451,7 @@ private data class MapComponentState(
     val shouldShowRouteLines: Boolean,
     val shouldShowRouteProgress: Boolean,
     val currentBeaconId: String?,
+    val currentAudioId: String?
 )
 
 private data class PeripheralData(
