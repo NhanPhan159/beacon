@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,11 +17,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dnm_beacon.localization.stringResource
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.GuideState
@@ -28,9 +32,14 @@ import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.Route
 import com.example.dnm_beacon.sync.database.Peripheral
 import com.example.dnm_beacon.models.TourRoute
+import com.example.dnm_beacon.ui.theme.delaGothicOneFamily
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.dnm_beacon.state.rememberLanguageState
+import com.example.dnm_beacon.R
 
 @Composable
 fun GuideScreen(
@@ -117,12 +126,10 @@ private fun RouteSelectionView(
     }
 
     Surface(
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = Color.White,
         shadowElevation = 12.dp,
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 100.dp)
     ) {
         Column(
             Modifier.padding(16.dp)
@@ -133,23 +140,13 @@ private fun RouteSelectionView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Select a Tour Route",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = Color(0xFFFFA726)
+                    text = "Museum Tour",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF333333),
+                    fontFamily = delaGothicOneFamily,
+                    lineHeight = 30.sp
                 )
-
-                IconButton(
-                    onClick = onShowSync,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Build,
-                        contentDescription = "Sync Data",
-                        tint = Color(0xFFFFA726),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -174,7 +171,8 @@ private fun RouteSelectionView(
                 }
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 100.dp),
                 ) {
                     items(routes) { route ->
                         RouteCard(
@@ -196,60 +194,76 @@ private fun RouteCard(
     route: Route,
     onClick: () -> Unit
 ) {
-    // Memoize destination count calculation to avoid repeated JSON parsing
-    val destinationCount = remember(route.destinations) {
-        try {
-            val gson = Gson()
-            val type = object : com.google.gson.reflect.TypeToken<List<Any>>() {}.type
-            val destinations = gson.fromJson<List<Any>>(route.destinations, type)
-            destinations?.size ?: 0
-        } catch (e: Exception) {
-            0
-        }
-    }
+    val language = rememberLanguageState()
+    // Example values, replace with real data if available
+    val minDuration = 180 // minutes
+    val maxDuration = 240 // minutes
+    val topicCount = 34
+    val imageRes = R.drawable.dnm_g // Replace with route.imageRes if available
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(
-            Modifier.padding(16.dp)
+            Modifier
+                .fillMaxWidth()
         ) {
-            Text(
-                text = route.name,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = Color.Black
+            // Top image with rounded top corners
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             )
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = "$destinationCount stops • Estimated 30-45 minutes",
-                fontSize = 14.sp,
-                color = Color.Gray
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = Color(0xFFFFA726),
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(4.dp))
+            Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Museum guided tour",
-                    fontSize = 12.sp,
-                    color = Color(0xFFFFA726)
+                    text = route.name,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = Color(0xFF222222),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Duration
+                    Icon(
+                        painter = painterResource(id = R.drawable.icon_mini_clock),
+                        contentDescription = null,
+                        tint = Color(0xFFB0B0B0),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "$minDuration phút - $maxDuration phút",
+                        fontSize = 13.sp,
+                        color = Color(0xFFB0B0B0),
+                        fontWeight = FontWeight.Normal
+                    )
+                    // Topics
+                    Icon(
+                        painter = painterResource(id = R.drawable.icon_mini_place),
+                        contentDescription = null,
+                        tint = Color(0xFFB0B0B0),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "$topicCount chủ đề",
+                        fontSize = 13.sp,
+                        color = Color(0xFFB0B0B0),
+                        fontWeight = FontWeight.Normal
+                    )
+                }
             }
         }
     }
