@@ -3,17 +3,20 @@ package com.example.dnm_beacon.ui.screens
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.dnm_beacon.R
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -24,9 +27,14 @@ import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.sync.SyncViewModel
-import com.example.dnm_beacon.ui.screens.DatabaseDataScreen
 import com.example.dnm_beacon.constants.AppConstants
 import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.window.Dialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 
 val isSyncFile = true // Set to false to disable file syncing
 
@@ -49,8 +57,11 @@ private fun getSimulatedBeaconId(macAddress: String): String? {
 @Composable
 fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState()
-    var showSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = false, // Always fully expand, skip the half-expanded state
+        confirmValueChange = { false } // Prevent dismiss by drag
+    )
+    var isSheetVisible by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
     var showSyncScreen by remember { mutableStateOf(false) }
     var showDatabaseDataScreen by remember { mutableStateOf(false) }
@@ -98,7 +109,16 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                if (isSheetVisible) Color.Black.copy(alpha = 0.4f) else Color.Transparent
+            )
+    ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
             MapComponent(
                 mapViewModel = mapViewModel,
@@ -153,12 +173,12 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp, start = 24.dp, end = 24.dp)
+                .padding(bottom = 24.dp, start = 40.dp, end = 40.dp)
                 .height(64.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(30.dp),
                 shadowElevation = 8.dp,
                 color = MaterialTheme.colorScheme.background,
                 modifier = Modifier
@@ -175,25 +195,49 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                             restoreState = true
                         }
                     },
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 0.dp)
                 )
             }
             Spacer(Modifier.width(16.dp))
-            FloatingActionButton(
-                onClick = { showSheet = true },
-                modifier = Modifier
-                    .size(64.dp)
+            Surface(
+                onClick = { isSheetVisible = true },
+                modifier = Modifier.size(64.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = Color.White,
+                shadowElevation = 8.dp
             ) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Open Sheet")
+                Box(
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.chatbot_icon),
+                        contentDescription = "Open Chatbot",
+                        modifier = Modifier.size(32.dp),
+                        tint = Color.Unspecified
+                    )
+                }
             }
         }
 
-        if (showSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showSheet = false },
-                sheetState = sheetState
+        // Bottom sheet always present, only animates in/out
+        AnimatedVisibility(
+            visible = isSheetVisible,
+            enter = slideInVertically(animationSpec = tween(300)) { it },
+            exit = slideOutVertically(animationSpec = tween(300)) { it },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                color = Color.White,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(screenHeight * 1f)
             ) {
-                BottomSheetContent()
+                BottomSheetContent(
+                    onClose = { isSheetVisible = false }
+                )
             }
         }
 
@@ -218,15 +262,5 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 @Preview
 @Composable
 fun MainPreview() {
-    val context = LocalContext.current
-    val navController = rememberNavController()
-    val mapViewModel = remember { MapViewModel() }
-    val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
-
-    HomeScreen(
-        navController = navController,
-        mapViewModel = mapViewModel,
-        syncViewModel = syncViewModel,
-        onNavigateToMap = {}
-    )
+    MainNavScreen()
 }
