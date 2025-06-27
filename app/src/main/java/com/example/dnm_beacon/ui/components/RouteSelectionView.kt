@@ -1,0 +1,104 @@
+package com.example.dnm_beacon.ui.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.dnm_beacon.sync.SyncViewModel
+import com.example.dnm_beacon.sync.database.Route
+import com.example.dnm_beacon.models.TourRoute
+import com.example.dnm_beacon.ui.theme.delaGothicOneFamily
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun RouteSelectionView(
+    syncViewModel: SyncViewModel,
+    onRouteSelected: (TourRoute) -> Unit,
+    onShowSync: () -> Unit = {}
+) {
+    var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(syncViewModel) {
+        isLoading = true
+        try {
+            routes = withContext(Dispatchers.IO) {
+                syncViewModel.getAllRoutes()
+            }
+        } finally {
+            isLoading = false
+        }
+    }
+
+    Surface(
+        color = Color.White,
+        shadowElevation = 12.dp,
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        Column(
+            Modifier.padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Museum Tour",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF333333),
+                    fontFamily = delaGothicOneFamily,
+                    lineHeight = 30.sp
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color(0xFFFFA726))
+                }
+            } else if (routes.isEmpty()) {
+                Box(
+                    Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No routes available",
+                        fontSize = 16.sp,
+                        color = Color.Gray
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 100.dp),
+                ) {
+                    items(routes) { route ->
+                        RouteCard(
+                            route = route,
+                            syncViewModel = syncViewModel,
+                            onClick = {
+                                val tourRoute = TourRoute.fromDbRoute(route)
+                                onRouteSelected(tourRoute)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+} 

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.*
+import com.example.dnm_beacon.utils.DummyData
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,13 +42,36 @@ fun DatabaseDataScreen(
     LaunchedEffect(Unit) {
         scope.launch {
             try {
-                peripherals = syncViewModel.getAllPeripherals()
-                artifacts = syncViewModel.getAllArtifacts()
-                sections = syncViewModel.getAllSections()
-                routes = syncViewModel.getAllRoutes()
+                // TODO: UNCOMMENT FOR REAL DATA - Database fetching code
+                // val dbPeripherals = syncViewModel.getAllPeripherals()
+                // val dbArtifacts = syncViewModel.getAllArtifacts()
+                // val dbSections = syncViewModel.getAllSections()
+                // val dbRoutes = syncViewModel.getAllRoutes()
 
-            // log detail peripheral data
-            peripherals.forEach { peripheral ->
+                // TODO: UNCOMMENT FOR REAL DATA - Use dummy data if database is empty and dummy data is enabled
+                // peripherals = if (dbPeripherals.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                //     DummyData.getDummyPeripherals()
+                // } else {
+                //     dbPeripherals
+                // }
+                // 
+                // artifacts = dbArtifacts
+                // sections = dbSections
+                // 
+                // routes = if (dbRoutes.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                //     DummyData.getDummyRoutes()
+                // } else {
+                //     dbRoutes
+                // }
+
+                // UI DEVELOPMENT ONLY - Using dummy data for preview
+                peripherals = DummyData.getDummyPeripherals()
+                artifacts = emptyList() // TODO: Add dummy artifacts if needed
+                sections = emptyList() // TODO: Add dummy sections if needed
+                routes = DummyData.getDummyRoutes()
+
+                // log detail peripheral data
+                peripherals.forEach { peripheral ->
                     Log.d("DatabaseDataScreen", "Peripheral: ${peripheral.itemNumber}, MAC: ${peripheral.macAddress}, Section ID: ${peripheral.sectionId} Thumnail Src: ${peripheral.thumbnailSrc}, Position: (${peripheral.x}, ${peripheral.y}), RSSI: ${peripheral.rssiThreshold}, Img Src: ${peripheral.imgSrcList}, Int ID: ${peripheral.intId}, Code ID: ${peripheral.codeId}, Localized Data: ${peripheral.localizedData}, Created At: ${peripheral.createdAt}, Updated At: ${peripheral.updatedAt}")
                 }
 
@@ -104,10 +128,33 @@ fun DatabaseDataScreen(
                             scope.launch {
                                 isLoading = true
                                 try {
-                                    peripherals = syncViewModel.getAllPeripherals()
-                                    artifacts = syncViewModel.getAllArtifacts()
-                                    sections = syncViewModel.getAllSections()
-                                    routes = syncViewModel.getAllRoutes()
+                                    // TODO: UNCOMMENT FOR REAL DATA - Database fetching code
+                                    // val dbPeripherals = syncViewModel.getAllPeripherals()
+                                    // val dbArtifacts = syncViewModel.getAllArtifacts()
+                                    // val dbSections = syncViewModel.getAllSections()
+                                    // val dbRoutes = syncViewModel.getAllRoutes()
+
+                                    // TODO: UNCOMMENT FOR REAL DATA - Use dummy data if database is empty and dummy data is enabled
+                                    // peripherals = if (dbPeripherals.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                                    //     DummyData.getDummyPeripherals()
+                                    // } else {
+                                    //     dbPeripherals
+                                    // }
+                                    // 
+                                    // artifacts = dbArtifacts
+                                    // sections = dbSections
+                                    // 
+                                    // routes = if (dbRoutes.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                                    //     DummyData.getDummyRoutes()
+                                    // } else {
+                                    //     dbRoutes
+                                    // }
+
+                                    // UI DEVELOPMENT ONLY - Using dummy data for preview
+                                    peripherals = DummyData.getDummyPeripherals()
+                                    artifacts = emptyList() // TODO: Add dummy artifacts if needed
+                                    sections = emptyList() // TODO: Add dummy sections if needed
+                                    routes = DummyData.getDummyRoutes()
                                 } finally {
                                     isLoading = false
                                 }
@@ -206,6 +253,9 @@ private fun PeripheralsList(peripherals: List<Peripheral>) {
 
 @Composable
 private fun PeripheralCard(peripheral: Peripheral) {
+    // Get metadata from dummy data
+    val metadata = DummyData.getPeripheralMetadata(peripheral.id)
+    
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -222,13 +272,25 @@ private fun PeripheralCard(peripheral: Peripheral) {
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
+                    // Show display name from metadata if available, otherwise use item number
                     Text(
-                        text = peripheral.itemNumber,
+                        text = metadata?.displayName ?: peripheral.itemNumber,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
+
+                    // Show category from metadata if available
+                    metadata?.category?.let { category ->
+                        Text(
+                            text = "Category: $category",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
 
                     Text(
                         text = "MAC: ${peripheral.macAddress}",
@@ -272,6 +334,18 @@ private fun PeripheralCard(peripheral: Peripheral) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            // Show description from metadata if available
+            metadata?.description?.let { description ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             if (peripheral.thumbnailSrc.isNotBlank()) {
@@ -449,6 +523,9 @@ private fun RoutesList(routes: List<Route>) {
 
 @Composable
 private fun RouteCard(route: Route) {
+    // Get metadata from dummy data
+    val metadata = DummyData.getRouteMetadata(route.id)
+    
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -465,10 +542,43 @@ private fun RouteCard(route: Route) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // Show metadata if available
+            metadata?.let { meta ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${meta.minDuration}-${meta.maxDuration} phút",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${meta.topicCount} chủ đề",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                
+                if (meta.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = meta.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             if (route.key.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Key: ${route.key}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -476,7 +586,7 @@ private fun RouteCard(route: Route) {
             if (route.value.isNotBlank()) {
                 Text(
                     text = "Value: ${route.value}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

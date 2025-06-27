@@ -380,5 +380,14 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 @Preview
 @Composable
 fun MainPreview() {
-    MainNavScreen()
+    val context = LocalContext.current
+    val mapViewModel = remember { MapViewModel() }
+    val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
+    var showSyncScreen by remember { mutableStateOf(false) }
+
+    GuideScreen(
+        mapViewModel = mapViewModel,
+        syncViewModel = syncViewModel,
+        onShowSync = { showSyncScreen = true }
+    )
 }
