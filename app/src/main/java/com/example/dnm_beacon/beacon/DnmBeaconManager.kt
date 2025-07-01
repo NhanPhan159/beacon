@@ -57,10 +57,7 @@ class DnmBeaconManager(
     private fun handleBeaconDiscovery(beacons: Collection<Beacon>) {
         if (beacons.isEmpty()) return
 
-//        Log.d("DnmBeaconManager", "Discovered ${beacons.size} beacons")
-
         beacons.forEach { beacon ->
-//            Log.d("DnmBeaconManager", "Processing beacon: ${beacon.bluetoothAddress}, RSSI: ${beacon.rssi}")
             // Process RSSI with smoothing - that's it!
             rssiProcessor.processRssi(
                 beaconId = beacon.bluetoothAddress,
@@ -74,8 +71,6 @@ class DnmBeaconManager(
     }
 
     private fun scheduleUpdate() {
-        updateRunnable?.let { handler.removeCallbacks(it) }
-
         if( updateRunnable != null) {
             return;
         }

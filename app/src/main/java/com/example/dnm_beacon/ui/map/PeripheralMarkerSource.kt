@@ -36,7 +36,7 @@ class PeripheralMarkerSource(private val context: Context) {
      * Creates a custom bitmap for the marker, matching the UI image style
      */
     private fun createCurrentPositionMarkerBitmap(number: String): Bitmap {
-        val size = 32 // px, adjust as needed for your map scale
+        val size = 64 // px, adjust as needed for your map scale
         val bitmap = androidx.core.graphics.createBitmap(size, size + 16)
         val canvas = Canvas(bitmap)
 
@@ -67,13 +67,13 @@ class PeripheralMarkerSource(private val context: Context) {
 
         // Draw white inner circle
         paint.color = white
-        canvas.drawCircle(centerX, centerY, radius * 0.82f, paint)
+        canvas.drawCircle(centerX, centerY, radius * 0.75f, paint)
 
         // Draw border
         paint.style = android.graphics.Paint.Style.STROKE
         paint.color = border
         paint.strokeWidth = 2f
-        canvas.drawCircle(centerX, centerY, radius * 0.82f, paint)
+        canvas.drawCircle(centerX, centerY, radius * 0.75f, paint)
         paint.style = android.graphics.Paint.Style.FILL
 
         // Draw number (centered)
@@ -93,7 +93,7 @@ class PeripheralMarkerSource(private val context: Context) {
      * Creates a simple beacon marker bitmap: brown border, white fill, brown number in center (no pointer)
      */
     fun createBeaconMarkerBitmap(number: String): Bitmap {
-        val size = 32 // px, adjust as needed
+        val size = 64 // px, adjust as needed
         val bitmap = androidx.core.graphics.createBitmap(size, size)
         val canvas = Canvas(bitmap)
 
@@ -133,16 +133,16 @@ class PeripheralMarkerSource(private val context: Context) {
     }
 
     /**
-     * Creates a current audio marker bitmap: blue border, light blue fill, white number in center, with audio wave indicator
+     * Creates a current audio marker bitmap: like current position marker, orange filled circle, white number in center
      */
     fun createCurrentAudioMarkerBitmap(number: String): Bitmap {
-        val size = 32 // px, adjust as needed
-        val bitmap = androidx.core.graphics.createBitmap(size, size)
+        val size = 64 // px, adjust as needed
+        val bitmap = androidx.core.graphics.createBitmap(size, size + 16)
         val canvas = Canvas(bitmap)
 
-        val lightBlue = "#E3F2FD".toColorInt() // light blue fill
-        val blue = "#2196F3".toColorInt() // blue border
+        val orange = "#FFA94D".toColorInt() // orange fill
         val white = android.graphics.Color.WHITE
+        val border = "#FFFFFF".toColorInt() // border
 
         val centerX = size / 2f
         val centerY = size / 2f
@@ -151,40 +151,36 @@ class PeripheralMarkerSource(private val context: Context) {
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
             style = android.graphics.Paint.Style.FILL
-            color = lightBlue
+            color = orange
         }
-        // Draw light blue circle
+        // Draw orange circle
         canvas.drawCircle(centerX, centerY, radius, paint)
+        // Draw triangle (pointer)
+        val path = android.graphics.Path().apply {
+            moveTo(centerX - radius * 0.6f, size * 0.85f)
+            lineTo(centerX + radius * 0.6f, size * 0.85f)
+            lineTo(centerX, size.toFloat() + 12f)
+            close()
+        }
+        canvas.drawPath(path, paint)
 
-        // Draw blue border
+        // Draw border
         paint.style = android.graphics.Paint.Style.STROKE
-        paint.color = blue
-        paint.strokeWidth = 3f
-        canvas.drawCircle(centerX, centerY, radius, paint)
+        paint.color = border
+        paint.strokeWidth = 2f
+        canvas.drawCircle(centerX, centerY, radius * 0.75f, paint)
         paint.style = android.graphics.Paint.Style.FILL
 
-        // Draw audio wave indicator (3 small bars)
-        paint.color = blue
-        val barWidth = 2f
-        val barHeight = 8f
-        val barSpacing = 3f
-        val totalWidth = barWidth * 3 + barSpacing * 2
-        val startX = centerX - totalWidth / 2
 
-        for (i in 0..2) {
-            val barX = startX + i * (barWidth + barSpacing)
-            val barY = centerY - barHeight / 2
-            canvas.drawRect(barX, barY, barX + barWidth, barY + barHeight, paint)
-        }
 
         // Draw number (centered, white)
         paint.color = white
         paint.textAlign = android.graphics.Paint.Align.CENTER
-        paint.textSize = size * 0.35f
+        paint.textSize = size * 0.4f
         paint.isFakeBoldText = true
         val textBounds = android.graphics.Rect()
         paint.getTextBounds(number, 0, number.length, textBounds)
-        val textY = centerY + textBounds.height() / 2f - textBounds.bottom + 4f // Slightly below center due to audio bars
+        val textY = centerY + textBounds.height() / 2f - textBounds.bottom
         canvas.drawText(number, centerX, textY, paint)
 
         return bitmap
@@ -200,7 +196,6 @@ class PeripheralMarkerSource(private val context: Context) {
         currentBeaconId: String? = null,
         currentAudioId: String? = null
     ) {
-        println("PeripheralMarkerSource: Adding markers with currentBeaconId: $currentBeaconId, currentAudioId: $currentAudioId")
         mapboxMap.getStyle { style ->
             // Remove existing source and layer if they exist
             style.removeStyleLayer(LAYER_ID)
@@ -214,11 +209,9 @@ class PeripheralMarkerSource(private val context: Context) {
 
                 val bitmap = when {
                     currentAudioId != null && peripheral.id == currentAudioId -> {
-                        println("PeripheralMarkerSource: Creating current audio marker for peripheral: ${peripheral.id}")
                         createCurrentAudioMarkerBitmap(peripheral.intId.toString())
                     }
                     currentBeaconId != null && peripheral.id == currentBeaconId -> {
-                        println("PeripheralMarkerSource: Creating highlighted marker for peripheral: ${peripheral.id}")
                         createCurrentPositionMarkerBitmap(peripheral.intId.toString())
                     }
                     else -> {
@@ -261,7 +254,6 @@ class PeripheralMarkerSource(private val context: Context) {
                 visibility(Visibility.VISIBLE)
             }
             style.addLayer(symbolLayer)
-            println("PeripheralMarkerSource: Added ${peripherals.size} markers")
         }
     }
 
@@ -275,7 +267,6 @@ class PeripheralMarkerSource(private val context: Context) {
         currentBeaconId: String? = null,
         currentAudioId: String? = null
     ) {
-        println("PeripheralMarkerSource: Updating markers with currentBeaconId: $currentBeaconId, currentAudioId: $currentAudioId")
         mapboxMap.getStyle { style ->
             val source = style.getSource(SOURCE_ID) as? GeoJsonSource
             if (source != null) {
@@ -287,11 +278,9 @@ class PeripheralMarkerSource(private val context: Context) {
 
                     val bitmap = when {
                         currentAudioId != null && peripheral.id == currentAudioId -> {
-                            println("PeripheralMarkerSource: Creating current audio marker for peripheral: ${peripheral.id}")
                             createCurrentAudioMarkerBitmap(peripheral.intId.toString())
                         }
                         currentBeaconId != null && peripheral.id == currentBeaconId -> {
-                            println("PeripheralMarkerSource: Creating highlighted marker for peripheral: ${peripheral.id}")
                             createCurrentPositionMarkerBitmap(peripheral.intId.toString())
                         }
                         else -> {
@@ -318,7 +307,6 @@ class PeripheralMarkerSource(private val context: Context) {
                 }
                 val featureCollection = FeatureCollection.fromFeatures(features)
                 source.featureCollection(featureCollection)
-                println("PeripheralMarkerSource: Updated ${peripherals.size} markers")
             } else {
                 addPeripheralMarkersToMap(mapboxMap, peripherals, floorData, currentBeaconId, currentAudioId)
             }
@@ -334,8 +322,6 @@ class PeripheralMarkerSource(private val context: Context) {
         currentBeaconId: String? = null,
         currentAudioId: String? = null
     ) {
-        println("PeripheralMarkerSource: Updating marker icons with currentBeaconId: $currentBeaconId, currentAudioId: $currentAudioId")
-        println("PeripheralMarkerSource: Number of peripherals to update: ${peripherals.size}")
         mapboxMap.getStyle { style ->
             // Update marker icons for each peripheral
             peripherals.forEach { peripheral ->
@@ -345,21 +331,17 @@ class PeripheralMarkerSource(private val context: Context) {
 
                 val bitmap = when {
                     currentAudioId != null && peripheral.id == currentAudioId -> {
-                        println("PeripheralMarkerSource: Creating current audio marker for peripheral: ${peripheral.id}")
                         createCurrentAudioMarkerBitmap(peripheral.intId.toString())
                     }
                     currentBeaconId != null && peripheral.id == currentBeaconId -> {
-                        println("PeripheralMarkerSource: Creating highlighted marker for peripheral: ${peripheral.id}")
                         createCurrentPositionMarkerBitmap(peripheral.intId.toString())
                     }
                     else -> {
-                        println("PeripheralMarkerSource: Creating regular marker for peripheral: ${peripheral.id}")
                         createBeaconMarkerBitmap(peripheral.intId.toString())
                     }
                 }
                 style.addImage(iconId, bitmap)
             }
-            println("PeripheralMarkerSource: Updated icons for ${peripherals.size} markers")
         }
     }
 

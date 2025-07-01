@@ -22,6 +22,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import coil.compose.AsyncImage
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.painter.BrushPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import coil.request.ImageRequest
 
 @Composable
 fun StoryListItem(
@@ -30,72 +40,126 @@ fun StoryListItem(
     sectionName: String,
     imageUrl: String? = null,
     isSelected: Boolean = false,
-    isActive: Boolean = false
+    isActive: Boolean = false,
+    number: Int? = null
 ) {
     val borderColor = when {
-        isSelected -> Color(0xFF9C4DFF) // Purple border for selected
         isActive -> Color(0xFFFFA726) // Orange border for active
+        isSelected -> Color(0xFF9C4DFF) // Purple border for selected
         else -> Color.Transparent
     }
-    val borderWidth = if (isSelected || isActive) 2.dp else 0.dp
+    val borderWidth = if (isActive || isSelected) 2.dp else 0.dp
     val shadowColor = when {
-        isActive -> Color(0x33FFA726) // Orange shadow for active
-        isSelected -> Color(0x339C4DFF) // Purple shadow for selected
-        else -> Color(0x1A000000) // Subtle gray shadow for normal state
+        isActive -> Color(0x33FFA726)
+        isSelected -> Color(0x339C4DFF)
+        else -> Color(0x1A000000)
     }
-    val shadowElevation = when {
-        isActive -> 12.dp
-        isSelected -> 10.dp
-        else -> 6.dp
-    }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        shadowElevation = shadowElevation,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .shadow(shadowElevation, RoundedCornerShape(16.dp), ambientColor = shadowColor, spotColor = shadowColor)
-//            .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, RoundedCornerShape(16.dp)) else Modifier)
+//    val shadowElevation = when {
+//        isActive -> 12.dp
+//        isSelected -> 10.dp
+//        else -> 6.dp
+//    }
+    val glowColor by animateColorAsState(
+        if (isActive) Color(0x1AFFA726) else Color.Transparent,
+        label = "glowColor"
+    )
+    Box(
+        modifier = Modifier.background(glowColor, RoundedCornerShape(20.dp))
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+//            shadowElevation = shadowElevation,
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+//                .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, RoundedCornerShape(20.dp)) else Modifier)
         ) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier.clip(RoundedCornerShape(0f))
-                        .size(48.dp),
-                    contentScale = ContentScale.FillBounds
-                )
-            } else {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = duration,
-                        fontSize = 13.sp,
-                        color = Color.Gray
+            Row(
+                modifier = Modifier.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Thumbnail
+                if (!imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .clip(RectangleShape)
+                            .size(64.dp),
+                        contentScale = ContentScale.Fit
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = sectionName,
-                        fontSize = 13.sp,
-                        color = Color(0xFF757575)
+                } else {
+                    Box(
+                        Modifier
+                            .size(64.dp)
+                            .background(Color(0xFFBDBDBD), RoundedCornerShape(12.dp))
                     )
+               }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    // Number and Title Row
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (number != null) {
+                            Text(
+                                text = "$number.",
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                color = Color(0xFF222222)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(
+                            text = title,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = Color(0xFF222222)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    // Details Row
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(2f)
+                        ) {
+                            Icon(
+                                Icons.Default.DateRange,
+                                contentDescription = null,
+                                tint = Color(0xFF90A4AE),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = duration,
+                                fontSize = 14.sp,
+                                color = Color(0xFF90A4AE),
+                                maxLines = 1
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(3f),
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Icon(
+                                Icons.Default.Place,
+                                contentDescription = null,
+                                tint = Color(0xFF90A4AE),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = sectionName,
+                                fontSize = 14.sp,
+                                color = Color(0xFF90A4AE),
+                                maxLines = 2
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -175,5 +239,41 @@ fun StoryListItemSkeleton() {
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PreviewStoryListItemStates() {
+    Column(Modifier.padding(16.dp)) {
+        StoryListItem(
+            title = "Bức tường ảnh",
+            duration = "2 phút 27 giây",
+            sectionName = "Mở đầu",
+            imageUrl = null,
+            isSelected = false,
+            isActive = false,
+            number = 1
+        )
+        Spacer(Modifier.height(12.dp))
+        StoryListItem(
+            title = "Thiên nhiên",
+            duration = "2 phút 27 giây asdsda",
+            sectionName = "Thiên nhiên và Con người",
+            imageUrl = null,
+            isSelected = true,
+            isActive = false,
+            number = 2
+        )
+        Spacer(Modifier.height(12.dp))
+        StoryListItem(
+            title = "Hệ sinh thái rừng",
+            duration = "2 phút 27 giây",
+            sectionName = "Thiên nhiên và Con người",
+            imageUrl = null,
+            isSelected = false,
+            isActive = true,
+            number = 3
+        )
     }
 }

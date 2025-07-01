@@ -275,6 +275,9 @@ fun MapComponent(
                         try {
                             val mapboxMap = mapView.mapboxMap
 
+                            // Set the MapboxMap reference in the ViewModel for animations
+                            mapViewModel.setMapboxMap(mapboxMap)
+
                             // Set camera bounds in background
                             val (southwest, northeast) = MapConstants.getMuseumBounds(mapState.currentFloorData)
                             val coordinateBounds = CoordinateBounds(southwest, northeast)

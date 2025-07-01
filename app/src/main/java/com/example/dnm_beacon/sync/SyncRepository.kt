@@ -4,18 +4,22 @@ import android.content.Context
 import android.util.Log
 import androidx.room.Room
 import com.example.dnm_beacon.config.ApiConstants
-import com.example.dnm_beacon.constants.LanguageConstants
-import com.example.dnm_beacon.sync.database.*
+import com.example.dnm_beacon.sync.database.AppConfig
+import com.example.dnm_beacon.sync.database.ArtifactLocalization
+import com.example.dnm_beacon.sync.database.PeripheralLocalization
+import com.example.dnm_beacon.sync.database.SectionLocalization
+import com.example.dnm_beacon.sync.database.SyncDatabase
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.channels.produce
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
@@ -34,12 +38,11 @@ class SyncRepository(
     }
 
     // Room database - auto migration for version 2
-    private val database = Room.databaseBuilder(
-        context,
-        SyncDatabase::class.java,
-        DATABASE_NAME
-    ).fallbackToDestructiveMigration() // For development - will recreate DB if migration fails
-    .build()
+    private val database =
+        Room.databaseBuilder(context, SyncDatabase::class.java, DATABASE_NAME)
+            .fallbackToDestructiveMigration() // For development - will recreate DB if
+            // migration fails
+            .build()
 
     // Sync state
     private val _syncState = MutableStateFlow(SyncState.IDLE)
@@ -58,9 +61,7 @@ class SyncRepository(
     // Cache for downloaded files to avoid re-downloading
     private val downloadedFilesCache = ConcurrentHashMap<String, String>()
 
-    /**
-     * Data class for file download requests
-     */
+    /** Data class for file download requests */
     private data class FileDownloadRequest(
         val url: String,
         val entityId: String,
@@ -70,9 +71,7 @@ class SyncRepository(
         val originalUrl: String? = null
     )
 
-    /**
-     * Data class for file download results
-     */
+    /** Data class for file download results */
     private data class FileDownloadResult(
         val originalUrl: String,
         val localPath: String?,
@@ -80,9 +79,7 @@ class SyncRepository(
         val error: String? = null
     )
 
-    /**
-     * Batch download files with concurrency
-     */
+    /** Batch download files with concurrency */
     private suspend fun downloadFilesBatch(
         downloadRequests: List<FileDownloadRequest>,
         entityType: String
@@ -102,52 +99,55 @@ class SyncRepository(
         val resultChannel = Channel<FileDownloadResult>(totalFiles)
 
         // Launch worker coroutines
-        val workers = List(MAX_CONCURRENT_DOWNLOADS) {
-            CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
-                for (request in downloadChannel) {
-                    val result = downloadSingleFile(request)
-                    resultChannel.send(result)
+        val workers =
+            List(MAX_CONCURRENT_DOWNLOADS) {
+                CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+                    for (request in downloadChannel) {
+                        val result = downloadSingleFile(request)
+                        resultChannel.send(result)
+                    }
                 }
             }
-        }
 
         // Launch sender coroutine
-        val sender = CoroutineScope(Dispatchers.IO).launch {
-            downloadRequests.forEach { request ->
-                downloadChannel.send(request)
+        val sender =
+            CoroutineScope(Dispatchers.IO).launch {
+                downloadRequests.forEach { request -> downloadChannel.send(request) }
+                downloadChannel.close()
             }
-            downloadChannel.close()
-        }
 
         // Launch receiver coroutine
-        val receiver = CoroutineScope(Dispatchers.IO).launch {
-            repeat(totalFiles) {
-                val result = resultChannel.receive()
-                if (result.success && result.localPath != null) {
-                    results[result.originalUrl] = result.localPath
-                }
-                completedFiles++
+        val receiver =
+            CoroutineScope(Dispatchers.IO).launch {
+                repeat(totalFiles) {
+                    val result = resultChannel.receive()
+                    if (result.success && result.localPath != null) {
+                        results[result.originalUrl] = result.localPath
+                    }
+                    completedFiles++
 
-                // Update progress
-                val progressIncrement = (2f / totalFiles) // 2% for file downloads
-                _syncProgress.value = _syncProgress.value + progressIncrement
-                _syncMessage.value = "Downloading $entityType files... ($completedFiles/$totalFiles)"
+                    // Update progress
+                    val progressIncrement = (2f / totalFiles) // 2% for file downloads
+                    _syncProgress.value = _syncProgress.value + progressIncrement
+                    _syncMessage.value =
+                        "Downloading $entityType files... ($completedFiles/$totalFiles)"
+                }
+                resultChannel.close()
             }
-            resultChannel.close()
-        }
 
         // Wait for all coroutines to complete
         sender.join()
         workers.forEach { it.join() }
         receiver.join()
 
-        Log.d(TAG, "Batch download completed for $entityType: ${results.size}/$totalFiles files downloaded")
+        Log.d(
+            TAG,
+            "Batch download completed for $entityType: ${results.size}/$totalFiles files downloaded"
+        )
         return results.toMap()
     }
 
-    /**
-     * Download a single file
-     */
+    /** Download a single file */
     private suspend fun downloadSingleFile(request: FileDownloadRequest): FileDownloadResult {
         return try {
             val url = request.url
@@ -162,15 +162,17 @@ class SyncRepository(
                 }
             }
 
-            val ext = when (request.type) {
-                "audio" -> ".mp3"
-                "video" -> ".mp4"
-                "image" -> ".jpg"
-                "thumbnail" -> ".jpg"
-                else -> ""
-            }
+            val ext =
+                when (request.type) {
+                    "audio" -> ".mp3"
+                    "video" -> ".mp4"
+                    "image" -> ".jpg"
+                    "thumbnail" -> ".jpg"
+                    else -> ""
+                }
 
-            val fileName = "${request.prefix}_${request.entityId}_${request.langCode}_${request.type}${ext}"
+            val fileName =
+                "${request.prefix}_${request.entityId}_${request.langCode}_${request.type}${ext}"
             val dir = context.getExternalFilesDir(request.type) ?: context.filesDir
             val file = File(dir, fileName)
 
@@ -183,11 +185,7 @@ class SyncRepository(
                 val input = connection.getInputStream()
                 val output = FileOutputStream(file)
 
-                input.use { inp ->
-                    output.use { out ->
-                        inp.copyTo(out)
-                    }
-                }
+                input.use { inp -> output.use { out -> inp.copyTo(out) } }
             }
 
             // Cache the result
@@ -200,36 +198,40 @@ class SyncRepository(
         }
     }
 
-    /**
-     * Extract all file URLs from entities for batch downloading
-     */
-    private fun extractFileUrlsFromPeripherals(peripherals: List<PeripheralData>): List<FileDownloadRequest> {
+    /** Extract all file URLs from entities for batch downloading */
+    private fun extractFileUrlsFromPeripherals(
+        peripherals: List<PeripheralData>
+    ): List<FileDownloadRequest> {
         val requests = mutableListOf<FileDownloadRequest>()
 
         peripherals.forEach { peripheral ->
             // Main image
             peripheral.imgSrcList?.let { imgSrc ->
                 if (imgSrc.isNotBlank() && imgSrc.startsWith("http")) {
-                    requests.add(FileDownloadRequest(
-                        url = imgSrc,
-                        entityId = peripheral.id,
-                        langCode = "default",
-                        type = "image",
-                        prefix = "peripheral"
-                    ))
+                    requests.add(
+                        FileDownloadRequest(
+                            url = imgSrc,
+                            entityId = peripheral.id,
+                            langCode = "default",
+                            type = "image",
+                            prefix = "peripheral"
+                        )
+                    )
                 }
             }
 
             // Thumbnail
             peripheral.thumbnailSrc?.let { thumbnailSrc ->
                 if (thumbnailSrc.isNotBlank() && thumbnailSrc.startsWith("http")) {
-                    requests.add(FileDownloadRequest(
-                        url = thumbnailSrc,
-                        entityId = peripheral.id,
-                        langCode = "default",
-                        type = "thumbnail",
-                        prefix = "peripheral"
-                    ))
+                    requests.add(
+                        FileDownloadRequest(
+                            url = thumbnailSrc,
+                            entityId = peripheral.id,
+                            langCode = "default",
+                            type = "thumbnail",
+                            prefix = "peripheral"
+                        )
+                    )
                 }
             }
         }
@@ -237,33 +239,39 @@ class SyncRepository(
         return requests
     }
 
-    private fun extractFileUrlsFromArtifacts(artifacts: List<ArtifactData>): List<FileDownloadRequest> {
+    private fun extractFileUrlsFromArtifacts(
+        artifacts: List<ArtifactData>
+    ): List<FileDownloadRequest> {
         val requests = mutableListOf<FileDownloadRequest>()
 
         artifacts.forEach { artifact ->
             // Main image
             artifact.imgSrcList?.let { imgSrc ->
                 if (imgSrc.isNotBlank() && imgSrc.startsWith("http")) {
-                    requests.add(FileDownloadRequest(
-                        url = imgSrc,
-                        entityId = artifact.id,
-                        langCode = "default",
-                        type = "image",
-                        prefix = "artifact"
-                    ))
+                    requests.add(
+                        FileDownloadRequest(
+                            url = imgSrc,
+                            entityId = artifact.id,
+                            langCode = "default",
+                            type = "image",
+                            prefix = "artifact"
+                        )
+                    )
                 }
             }
 
             // Thumbnail
             artifact.thumbnailSrc?.let { thumbnailSrc ->
                 if (thumbnailSrc.isNotBlank() && thumbnailSrc.startsWith("http")) {
-                    requests.add(FileDownloadRequest(
-                        url = thumbnailSrc,
-                        entityId = artifact.id,
-                        langCode = "default",
-                        type = "thumbnail",
-                        prefix = "artifact"
-                    ))
+                    requests.add(
+                        FileDownloadRequest(
+                            url = thumbnailSrc,
+                            entityId = artifact.id,
+                            langCode = "default",
+                            type = "thumbnail",
+                            prefix = "artifact"
+                        )
+                    )
                 }
             }
         }
@@ -271,19 +279,23 @@ class SyncRepository(
         return requests
     }
 
-    private fun extractFileUrlsFromSections(sections: List<SectionData>): List<FileDownloadRequest> {
+    private fun extractFileUrlsFromSections(
+        sections: List<SectionData>
+    ): List<FileDownloadRequest> {
         val requests = mutableListOf<FileDownloadRequest>()
 
         sections.forEach { section ->
             section.img?.let { img ->
                 if (img.isNotBlank() && img.startsWith("http")) {
-                    requests.add(FileDownloadRequest(
-                        url = img,
-                        entityId = section.id,
-                        langCode = "default",
-                        type = "image",
-                        prefix = "section"
-                    ))
+                    requests.add(
+                        FileDownloadRequest(
+                            url = img,
+                            entityId = section.id,
+                            langCode = "default",
+                            type = "image",
+                            prefix = "section"
+                        )
+                    )
                 }
             }
         }
@@ -291,9 +303,7 @@ class SyncRepository(
         return requests
     }
 
-    /**
-     * Extract audio/video URLs from localization data
-     */
+    /** Extract audio/video URLs from localization data */
     private fun extractMediaUrlsFromLocalizations(
         entities: List<Any>,
         entityType: String
@@ -301,13 +311,14 @@ class SyncRepository(
         val requests = mutableListOf<FileDownloadRequest>()
 
         entities.forEach { entity ->
-            val (entityId, localizedDataField) = when (entity) {
-                is PeripheralData -> entity.id to entity.localizedData
-                is ArtifactData -> entity.id to entity.localizedData
-                is SectionData -> entity.id to entity.localizedData
-                is RouteData -> entity.id to entity.localizedData
-                else -> "unknown" to null
-            }
+            val (entityId, localizedDataField) =
+                when (entity) {
+                    is PeripheralData -> entity.id to entity.localizedData
+                    is ArtifactData -> entity.id to entity.localizedData
+                    is SectionData -> entity.id to entity.localizedData
+                    is RouteData -> entity.id to entity.localizedData
+                    else -> "unknown" to null
+                }
 
             if (localizedDataField.isNullOrBlank() || localizedDataField == "null") {
                 return@forEach
@@ -323,44 +334,53 @@ class SyncRepository(
                         val jsonObj = langData.asJsonObject
 
                         // Extract audio URLs
-                        val descriptionAudioUrl = safeExtractJsonField(jsonObj, "description", "audio", entityId)
+                        val descriptionAudioUrl =
+                            safeExtractJsonField(jsonObj, "description", "audio", entityId)
                         descriptionAudioUrl?.let { url ->
                             if (url.isNotBlank() && url.startsWith("http")) {
-                                requests.add(FileDownloadRequest(
-                                    url = url,
-                                    entityId = entityId,
-                                    langCode = langCode,
-                                    type = "audio",
-                                    prefix = entityType
-                                ))
+                                requests.add(
+                                    FileDownloadRequest(
+                                        url = url,
+                                        entityId = entityId,
+                                        langCode = langCode,
+                                        type = "audio",
+                                        prefix = entityType
+                                    )
+                                )
                             }
                         }
 
                         // Extract video URLs
-                        val descriptionVideoUrl = safeExtractJsonField(jsonObj, "description", "video", entityId)
+                        val descriptionVideoUrl =
+                            safeExtractJsonField(jsonObj, "description", "video", entityId)
                         descriptionVideoUrl?.let { url ->
                             if (url.isNotBlank() && url.startsWith("http")) {
-                                requests.add(FileDownloadRequest(
-                                    url = url,
-                                    entityId = entityId,
-                                    langCode = langCode,
-                                    type = "video",
-                                    prefix = entityType
-                                ))
+                                requests.add(
+                                    FileDownloadRequest(
+                                        url = url,
+                                        entityId = entityId,
+                                        langCode = langCode,
+                                        type = "video",
+                                        prefix = entityType
+                                    )
+                                )
                             }
                         }
 
                         // Extract welcoming audio URLs
-                        val welcomingAudioUrl = safeExtractJsonField(jsonObj, "welcoming", "audio", entityId)
+                        val welcomingAudioUrl =
+                            safeExtractJsonField(jsonObj, "welcoming", "audio", entityId)
                         welcomingAudioUrl?.let { url ->
                             if (url.isNotBlank() && url.startsWith("http")) {
-                                requests.add(FileDownloadRequest(
-                                    url = url,
-                                    entityId = entityId,
-                                    langCode = langCode,
-                                    type = "audio",
-                                    prefix = "${entityType}_welcoming"
-                                ))
+                                requests.add(
+                                    FileDownloadRequest(
+                                        url = url,
+                                        entityId = entityId,
+                                        langCode = langCode,
+                                        type = "audio",
+                                        prefix = "${entityType}_welcoming"
+                                    )
+                                )
                             }
                         }
                     }
@@ -373,9 +393,7 @@ class SyncRepository(
         return requests
     }
 
-    /**
-     * Batch download all files for entities
-     */
+    /** Batch download all files for entities */
     private suspend fun downloadAllFilesBatch(
         peripherals: List<PeripheralData>,
         artifacts: List<ArtifactData>,
@@ -395,8 +413,13 @@ class SyncRepository(
         val routeMediaRequests = extractMediaUrlsFromLocalizations(routes, "route")
 
         // Download in batches
-        val allImageRequests = peripheralImageRequests + artifactImageRequests + sectionImageRequests
-        val allMediaRequests = peripheralMediaRequests + artifactMediaRequests + sectionMediaRequests + routeMediaRequests
+        val allImageRequests =
+            peripheralImageRequests + artifactImageRequests + sectionImageRequests
+        val allMediaRequests =
+            peripheralMediaRequests +
+                    artifactMediaRequests +
+                    sectionMediaRequests +
+                    routeMediaRequests
 
         // Download images first
         if (allImageRequests.isNotEmpty()) {
@@ -413,74 +436,54 @@ class SyncRepository(
         return allResults
     }
 
-    /**
-     * Update entity with local file paths
-     */
-    private fun updateEntityWithLocalPaths(
-        entity: Any,
-        localPaths: Map<String, String>
-    ): Any {
+    /** Update entity with local file paths */
+    private fun updateEntityWithLocalPaths(entity: Any, localPaths: Map<String, String>): Any {
         return when (entity) {
             is PeripheralData -> {
                 var updatedImgSrcList = entity.imgSrcList
                 var updatedThumbnailSrc = entity.thumbnailSrc
 
                 entity.imgSrcList?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedImgSrcList = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedImgSrcList = localPath }
                 }
 
                 entity.thumbnailSrc?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedThumbnailSrc = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedThumbnailSrc = localPath }
                 }
 
-                entity.copy(
-                    imgSrcList = updatedImgSrcList,
-                    thumbnailSrc = updatedThumbnailSrc
-                )
+                entity.copy(imgSrcList = updatedImgSrcList, thumbnailSrc = updatedThumbnailSrc)
             }
+
             is ArtifactData -> {
                 var updatedImgSrcList = entity.imgSrcList
                 var updatedThumbnailSrc = entity.thumbnailSrc
 
                 entity.imgSrcList?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedImgSrcList = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedImgSrcList = localPath }
                 }
 
                 entity.thumbnailSrc?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedThumbnailSrc = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedThumbnailSrc = localPath }
                 }
 
-                entity.copy(
-                    imgSrcList = updatedImgSrcList,
-                    thumbnailSrc = updatedThumbnailSrc
-                )
+                entity.copy(imgSrcList = updatedImgSrcList, thumbnailSrc = updatedThumbnailSrc)
             }
+
             is SectionData -> {
                 var updatedImg = entity.img
 
                 entity.img?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedImg = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedImg = localPath }
                 }
 
                 entity.copy(img = updatedImg)
             }
+
             else -> entity
         }
     }
 
-    /**
-     * Update localization with local media paths
-     */
+    /** Update localization with local media paths */
     private fun updateLocalizationWithLocalPaths(
         localization: Any,
         localPaths: Map<String, String>
@@ -491,15 +494,11 @@ class SyncRepository(
                 var updatedWelcomingAudioUrl = localization.welcomingAudioUrl
 
                 localization.descriptionAudioUrl?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedDescriptionAudioUrl = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedDescriptionAudioUrl = localPath }
                 }
 
                 localization.welcomingAudioUrl?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedWelcomingAudioUrl = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedWelcomingAudioUrl = localPath }
                 }
 
                 localization.copy(
@@ -507,20 +506,17 @@ class SyncRepository(
                     welcomingAudioUrl = updatedWelcomingAudioUrl
                 )
             }
+
             is ArtifactLocalization -> {
                 var updatedDescriptionAudioUrl = localization.descriptionAudioUrl
                 var updatedDescriptionVideoUrl = localization.descriptionVideoUrl
 
                 localization.descriptionAudioUrl?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedDescriptionAudioUrl = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedDescriptionAudioUrl = localPath }
                 }
 
                 localization.descriptionVideoUrl?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedDescriptionVideoUrl = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedDescriptionVideoUrl = localPath }
                 }
 
                 localization.copy(
@@ -528,27 +524,28 @@ class SyncRepository(
                     descriptionVideoUrl = updatedDescriptionVideoUrl
                 )
             }
+
             is SectionLocalization -> {
                 var updatedWelcomingAudioUrl = localization.welcomingAudioUrl
 
                 localization.welcomingAudioUrl?.let { url ->
-                    localPaths[url]?.let { localPath ->
-                        updatedWelcomingAudioUrl = localPath
-                    }
+                    localPaths[url]?.let { localPath -> updatedWelcomingAudioUrl = localPath }
                 }
 
                 localization.copy(welcomingAudioUrl = updatedWelcomingAudioUrl)
             }
+
             else -> localization
         }
     }
 
-    /**
-     * Apply peripheral changes
-     */
+    /** Apply peripheral changes */
     private suspend fun applyPeripheralChanges(changes: TableChanges<PeripheralData>?) {
         changes?.let { tableChanges ->
-            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            val totalOperations =
+                tableChanges.created.size +
+                        tableChanges.updated.size +
+                        tableChanges.deleted.size
             var completedOperations = 0
 
             // Collect all entities for batch processing
@@ -565,43 +562,57 @@ class SyncRepository(
             // Batch download all files for all entities
             if (allEntities.isNotEmpty()) {
                 _syncMessage.value = "Downloading files for peripherals..."
-                val localPaths = downloadAllFilesBatch(
-                    peripherals = allEntities,
-                    artifacts = emptyList(),
-                    sections = emptyList(),
-                    routes = emptyList()
-                )
+                val localPaths =
+                    downloadAllFilesBatch(
+                        peripherals = allEntities,
+                        artifacts = emptyList(),
+                        sections = emptyList(),
+                        routes = emptyList()
+                    )
 
                 // Update entities with local paths
-                val processedEntities = allEntities.map { entity ->
-                    updateEntityWithLocalPaths(entity, localPaths) as PeripheralData
-                }
+                val processedEntities =
+                    allEntities.map { entity ->
+                        updateEntityWithLocalPaths(entity, localPaths) as PeripheralData
+                    }
 
                 // Process localizations with local paths
                 _syncMessage.value = "Processing peripheral localizations..."
-                val localizations = processPeripheralLocalizationsAndReturnWithLocalPaths(processedEntities, localPaths)
+                val localizations =
+                    processPeripheralLocalizationsAndReturnWithLocalPaths(
+                        processedEntities,
+                        localPaths
+                    )
 
                 // Apply changes to database
                 if (tableChanges.created.isNotEmpty()) {
                     _syncMessage.value = "Creating peripherals..."
                     val createdEntities = processedEntities.take(tableChanges.created.size)
-                    database.peripheralDao().insertPeripherals(createdEntities.map { it.toEntity() })
+                    database.peripheralDao()
+                        .insertPeripherals(createdEntities.map { it.toEntity() })
                     if (localizations.isNotEmpty()) {
                         database.peripheralLocalizationDao().insertLocalizations(localizations)
                     }
                     completedOperations += createdEntities.size
-                    Log.d(TAG, "Created ${createdEntities.size} peripherals + ${localizations.size} localizations")
+                    Log.d(
+                        TAG,
+                        "Created ${createdEntities.size} peripherals + ${localizations.size} localizations"
+                    )
                 }
 
                 if (tableChanges.updated.isNotEmpty()) {
                     _syncMessage.value = "Updating peripherals..."
                     val updatedEntities = processedEntities.drop(tableChanges.created.size)
-                    database.peripheralDao().insertPeripherals(updatedEntities.map { it.toEntity() })
+                    database.peripheralDao()
+                        .insertPeripherals(updatedEntities.map { it.toEntity() })
                     if (localizations.isNotEmpty()) {
                         database.peripheralLocalizationDao().insertLocalizations(localizations)
                     }
                     completedOperations += updatedEntities.size
-                    Log.d(TAG, "Updated ${updatedEntities.size} peripherals + ${localizations.size} localizations")
+                    Log.d(
+                        TAG,
+                        "Updated ${updatedEntities.size} peripherals + ${localizations.size} localizations"
+                    )
                 }
             }
 
@@ -615,17 +626,19 @@ class SyncRepository(
             // Update progress based on completed operations
             if (totalOperations > 0) {
                 val progressIncrement = (8f / totalOperations) // 8% per entity type
-                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+                _syncProgress.value =
+                    _syncProgress.value + (completedOperations * progressIncrement)
             }
         }
     }
 
-    /**
-     * Apply artifact changes
-     */
+    /** Apply artifact changes */
     private suspend fun applyArtifactChanges(changes: TableChanges<ArtifactData>?) {
         changes?.let { tableChanges ->
-            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            val totalOperations =
+                tableChanges.created.size +
+                        tableChanges.updated.size +
+                        tableChanges.deleted.size
             var completedOperations = 0
 
             // Collect all entities for batch processing
@@ -642,21 +655,27 @@ class SyncRepository(
             // Batch download all files for all entities
             if (allEntities.isNotEmpty()) {
                 _syncMessage.value = "Downloading files for artifacts..."
-                val localPaths = downloadAllFilesBatch(
-                    peripherals = emptyList(),
-                    artifacts = allEntities,
-                    sections = emptyList(),
-                    routes = emptyList()
-                )
+                val localPaths =
+                    downloadAllFilesBatch(
+                        peripherals = emptyList(),
+                        artifacts = allEntities,
+                        sections = emptyList(),
+                        routes = emptyList()
+                    )
 
                 // Update entities with local paths
-                val processedEntities = allEntities.map { entity ->
-                    updateEntityWithLocalPaths(entity, localPaths) as ArtifactData
-                }
+                val processedEntities =
+                    allEntities.map { entity ->
+                        updateEntityWithLocalPaths(entity, localPaths) as ArtifactData
+                    }
 
                 // Process localizations with local paths
                 _syncMessage.value = "Processing artifact localizations..."
-                val localizations = processArtifactLocalizationsAndReturnWithLocalPaths(processedEntities, localPaths)
+                val localizations =
+                    processArtifactLocalizationsAndReturnWithLocalPaths(
+                        processedEntities,
+                        localPaths
+                    )
 
                 // Apply changes to database
                 if (tableChanges.created.isNotEmpty()) {
@@ -667,7 +686,10 @@ class SyncRepository(
                         database.artifactLocalizationDao().insertLocalizations(localizations)
                     }
                     completedOperations += createdEntities.size
-                    Log.d(TAG, "Created ${createdEntities.size} artifacts + ${localizations.size} localizations")
+                    Log.d(
+                        TAG,
+                        "Created ${createdEntities.size} artifacts + ${localizations.size} localizations"
+                    )
                 }
 
                 if (tableChanges.updated.isNotEmpty()) {
@@ -678,7 +700,10 @@ class SyncRepository(
                         database.artifactLocalizationDao().insertLocalizations(localizations)
                     }
                     completedOperations += updatedEntities.size
-                    Log.d(TAG, "Updated ${updatedEntities.size} artifacts + ${localizations.size} localizations")
+                    Log.d(
+                        TAG,
+                        "Updated ${updatedEntities.size} artifacts + ${localizations.size} localizations"
+                    )
                 }
             }
 
@@ -692,17 +717,19 @@ class SyncRepository(
             // Update progress based on completed operations
             if (totalOperations > 0) {
                 val progressIncrement = (8f / totalOperations) // 8% per entity type
-                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+                _syncProgress.value =
+                    _syncProgress.value + (completedOperations * progressIncrement)
             }
         }
     }
 
-    /**
-     * Apply section changes
-     */
+    /** Apply section changes */
     private suspend fun applySectionChanges(changes: TableChanges<SectionData>?) {
         changes?.let { tableChanges ->
-            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            val totalOperations =
+                tableChanges.created.size +
+                        tableChanges.updated.size +
+                        tableChanges.deleted.size
             var completedOperations = 0
 
             // Collect all entities for batch processing
@@ -719,21 +746,27 @@ class SyncRepository(
             // Batch download all files for all entities
             if (allEntities.isNotEmpty()) {
                 _syncMessage.value = "Downloading files for sections..."
-                val localPaths = downloadAllFilesBatch(
-                    peripherals = emptyList(),
-                    artifacts = emptyList(),
-                    sections = allEntities,
-                    routes = emptyList()
-                )
+                val localPaths =
+                    downloadAllFilesBatch(
+                        peripherals = emptyList(),
+                        artifacts = emptyList(),
+                        sections = allEntities,
+                        routes = emptyList()
+                    )
 
                 // Update entities with local paths
-                val processedEntities = allEntities.map { entity ->
-                    updateEntityWithLocalPaths(entity, localPaths) as SectionData
-                }
+                val processedEntities =
+                    allEntities.map { entity ->
+                        updateEntityWithLocalPaths(entity, localPaths) as SectionData
+                    }
 
                 // Process localizations with local paths
                 _syncMessage.value = "Processing section localizations..."
-                val localizations = processSectionLocalizationsAndReturnWithLocalPaths(processedEntities, localPaths)
+                val localizations =
+                    processSectionLocalizationsAndReturnWithLocalPaths(
+                        processedEntities,
+                        localPaths
+                    )
 
                 // Apply changes to database
                 if (tableChanges.created.isNotEmpty()) {
@@ -744,7 +777,10 @@ class SyncRepository(
                         database.sectionLocalizationDao().insertLocalizations(localizations)
                     }
                     completedOperations += createdEntities.size
-                    Log.d(TAG, "Created ${createdEntities.size} sections + ${localizations.size} localizations")
+                    Log.d(
+                        TAG,
+                        "Created ${createdEntities.size} sections + ${localizations.size} localizations"
+                    )
                 }
 
                 if (tableChanges.updated.isNotEmpty()) {
@@ -755,7 +791,10 @@ class SyncRepository(
                         database.sectionLocalizationDao().insertLocalizations(localizations)
                     }
                     completedOperations += updatedEntities.size
-                    Log.d(TAG, "Updated ${updatedEntities.size} sections + ${localizations.size} localizations")
+                    Log.d(
+                        TAG,
+                        "Updated ${updatedEntities.size} sections + ${localizations.size} localizations"
+                    )
                 }
             }
 
@@ -769,17 +808,19 @@ class SyncRepository(
             // Update progress based on completed operations
             if (totalOperations > 0) {
                 val progressIncrement = (8f / totalOperations) // 8% per entity type
-                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+                _syncProgress.value =
+                    _syncProgress.value + (completedOperations * progressIncrement)
             }
         }
     }
 
-    /**
-     * Apply route changes
-     */
+    /** Apply route changes */
     private suspend fun applyRouteChanges(changes: TableChanges<RouteData>?) {
         changes?.let { tableChanges ->
-            val totalOperations = tableChanges.created.size + tableChanges.updated.size + tableChanges.deleted.size
+            val totalOperations =
+                tableChanges.created.size +
+                        tableChanges.updated.size +
+                        tableChanges.deleted.size
             var completedOperations = 0
 
             // Collect all entities for batch processing
@@ -796,19 +837,22 @@ class SyncRepository(
             // Batch download all files for all entities
             if (allEntities.isNotEmpty()) {
                 _syncMessage.value = "Downloading files for routes..."
-                val localPaths = downloadAllFilesBatch(
-                    peripherals = emptyList(),
-                    artifacts = emptyList(),
-                    sections = emptyList(),
-                    routes = allEntities
-                )
+                val localPaths =
+                    downloadAllFilesBatch(
+                        peripherals = emptyList(),
+                        artifacts = emptyList(),
+                        sections = emptyList(),
+                        routes = allEntities
+                    )
 
                 // Update entities with local paths
-                val processedEntities = allEntities.map { entity ->
-                    updateEntityWithLocalPaths(entity, localPaths) as RouteData
-                }
+                val processedEntities =
+                    allEntities.map { entity ->
+                        updateEntityWithLocalPaths(entity, localPaths) as RouteData
+                    }
 
-                // Process localizations with local paths (for structure analysis - no actual localization table yet)
+                // Process localizations with local paths (for structure analysis - no actual
+                // localization table yet)
                 _syncMessage.value = "Processing route localizations..."
                 processRouteLocalizationsWithLocalPaths(processedEntities, localPaths)
 
@@ -840,14 +884,13 @@ class SyncRepository(
             // Update progress based on completed operations
             if (totalOperations > 0) {
                 val progressIncrement = (8f / totalOperations) // 8% per entity type
-                _syncProgress.value = _syncProgress.value + (completedOperations * progressIncrement)
+                _syncProgress.value =
+                    _syncProgress.value + (completedOperations * progressIncrement)
             }
         }
     }
 
-    /**
-     * Generic JSON field extractor with null safety
-     */
+    /** Generic JSON field extractor with null safety */
     private fun safeExtractJsonField(
         jsonObject: JsonObject?,
         fieldPath: String,
@@ -863,22 +906,24 @@ class SyncRepository(
                 if (currentElement?.isJsonNull == true) return null
             }
 
-            val targetElement = if (extractField != null) {
-                currentElement?.asJsonObject?.get(extractField)
-            } else {
-                currentElement
-            }
+            val targetElement =
+                if (extractField != null) {
+                    currentElement?.asJsonObject?.get(extractField)
+                } else {
+                    currentElement
+                }
 
             if (targetElement?.isJsonNull == true) null else targetElement?.asString
         } catch (e: Exception) {
-            Log.w(TAG, "Error extracting JSON field '$fieldPath${extractField?.let { ".$it" } ?: ""}' for entity $entityId: ${e.message}")
+            Log.w(
+                TAG,
+                "Error extracting JSON field '$fieldPath${extractField?.let { ".$it" } ?: ""}' for entity $entityId: ${e.message}"
+            )
             "$fieldPath${extractField?.let { ".$it" } ?: ""}"
         }
     }
 
-    /**
-     * Generic JSON integer field extractor with null safety
-     */
+    /** Generic JSON integer field extractor with null safety */
     private fun safeExtractJsonInt(
         jsonObject: JsonObject?,
         fieldPath: String,
@@ -894,22 +939,24 @@ class SyncRepository(
                 if (currentElement?.isJsonNull == true) return null
             }
 
-            val targetElement = if (extractField != null) {
-                currentElement?.asJsonObject?.get(extractField)
-            } else {
-                currentElement
-            }
+            val targetElement =
+                if (extractField != null) {
+                    currentElement?.asJsonObject?.get(extractField)
+                } else {
+                    currentElement
+                }
 
             if (targetElement?.isJsonNull == true) null else targetElement?.asInt
         } catch (e: Exception) {
-            Log.w(TAG, "Error extracting JSON int field '$fieldPath${extractField?.let { ".$it" } ?: ""}' for entity $entityId: ${e.message}")
+            Log.w(
+                TAG,
+                "Error extracting JSON int field '$fieldPath${extractField?.let { ".$it" } ?: ""}' for entity $entityId: ${e.message}"
+            )
             null
         }
     }
 
-    /**
-     * Generic localization processor
-     */
+    /** Generic localization processor */
     private suspend fun <T> processLocalizations(
         entities: List<Any>,
         entityType: String,
@@ -924,13 +971,14 @@ class SyncRepository(
 
         entities.forEach { entity ->
             try {
-                val (entityId, localizedDataField) = when (entity) {
-                    is PeripheralData -> entity.id to entity.localizedData
-                    is ArtifactData -> entity.id to entity.localizedData
-                    is SectionData -> entity.id to entity.localizedData
-                    is RouteData -> entity.id to entity.localizedData
-                    else -> "unknown" to null
-                }
+                val (entityId, localizedDataField) =
+                    when (entity) {
+                        is PeripheralData -> entity.id to entity.localizedData
+                        is ArtifactData -> entity.id to entity.localizedData
+                        is SectionData -> entity.id to entity.localizedData
+                        is RouteData -> entity.id to entity.localizedData
+                        else -> "unknown" to null
+                    }
 
                 if (localizedDataField.isNullOrBlank() || localizedDataField == "null") {
                     Log.w(TAG, "Skipping $entityType $entityId - localizedData is null or empty")
@@ -944,10 +992,14 @@ class SyncRepository(
                     val langData = localizedData.get(actualLangCode)
 
                     if (langData?.isJsonObject == true) {
-                        val localization = localizationBuilder(entity, actualLangCode, langData.asJsonObject)
+                        val localization =
+                            localizationBuilder(entity, actualLangCode, langData.asJsonObject)
                         localization?.let { localizations.add(it) }
                     } else {
-                        Log.w(TAG, "❌ LangData is not a JsonObject for $actualLangCode in $entityType $entityId")
+                        Log.w(
+                            TAG,
+                            "❌ LangData is not a JsonObject for $actualLangCode in $entityType $entityId"
+                        )
                     }
                 }
 
@@ -957,17 +1009,18 @@ class SyncRepository(
                 if (totalEntities > 0) {
                     val progressIncrement = (2f / totalEntities) // 2% for localization processing
                     _syncProgress.value = _syncProgress.value + progressIncrement
-                    _syncMessage.value = "Processing ${entityType} localizations... ($processedCount/$totalEntities)"
+                    _syncMessage.value =
+                        "Processing ${entityType} localizations... ($processedCount/$totalEntities)"
                 }
-
             } catch (e: Exception) {
-                val entityId = when (entity) {
-                    is PeripheralData -> entity.id
-                    is ArtifactData -> entity.id
-                    is SectionData -> entity.id
-                    is RouteData -> entity.id
-                    else -> "unknown"
-                }
+                val entityId =
+                    when (entity) {
+                        is PeripheralData -> entity.id
+                        is ArtifactData -> entity.id
+                        is SectionData -> entity.id
+                        is RouteData -> entity.id
+                        else -> "unknown"
+                    }
                 Log.w(TAG, "Failed to process localization for $entityType $entityId: ${e.message}")
                 e.printStackTrace()
                 processedCount++
@@ -981,9 +1034,7 @@ class SyncRepository(
         }
     }
 
-    /**
-     * Process peripheral localizations and return the localization entities with local paths
-     */
+    /** Process peripheral localizations and return the localization entities with local paths */
     private suspend fun processPeripheralLocalizationsAndReturnWithLocalPaths(
         peripherals: List<PeripheralData>,
         localPaths: Map<String, String>
@@ -996,8 +1047,12 @@ class SyncRepository(
 
         peripherals.forEach { peripheral ->
             try {
-                if (peripheral.localizedData.isNullOrBlank() || peripheral.localizedData == "null") {
-                    Log.w(TAG, "Skipping peripheral ${peripheral.id} - localizedData is null or empty")
+                if (peripheral.localizedData.isNullOrBlank() || peripheral.localizedData == "null"
+                ) {
+                    Log.w(
+                        TAG,
+                        "Skipping peripheral ${peripheral.id} - localizedData is null or empty"
+                    )
                     processedCount++
                     return@forEach
                 }
@@ -1009,70 +1064,122 @@ class SyncRepository(
 
                     if (langData?.isJsonObject == true) {
                         // Extract description data
-                        val descriptionText = safeExtractJsonField(langData.asJsonObject, "description", "text", peripheral.id)
-                        val descriptionAudioUrl = safeExtractJsonField(langData.asJsonObject, "description", "audio", peripheral.id)
-                        val descriptionVideoUrl = safeExtractJsonField(langData.asJsonObject, "description", "video", peripheral.id)
-                        val audioDuration = safeExtractJsonInt(langData.asJsonObject, "description", "audio_duration", peripheral.id)
+                        val descriptionText =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "text",
+                                peripheral.id
+                            )
+                        val descriptionAudioUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "audio",
+                                peripheral.id
+                            )
+                        val descriptionVideoUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "video",
+                                peripheral.id
+                            )
+                        val audioDuration =
+                            safeExtractJsonInt(
+                                langData.asJsonObject,
+                                "description",
+                                "audio_duration",
+                                peripheral.id
+                            )
                         // Extract welcoming data
-                        val welcomingText = safeExtractJsonField(langData.asJsonObject, "welcoming", "text", peripheral.id)
-                        val welcomingAudioUrl = safeExtractJsonField(langData.asJsonObject, "welcoming", "audio", peripheral.id)
+                        val welcomingText =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "welcoming",
+                                "text",
+                                peripheral.id
+                            )
+                        val welcomingAudioUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "welcoming",
+                                "audio",
+                                peripheral.id
+                            )
                         // Extract suggestions array
-                        val suggestionsJson = try {
-                            val suggestionsElement = langData.asJsonObject.get("suggestions")
-                            if (suggestionsElement?.isJsonNull == true) null else suggestionsElement?.asJsonArray?.toString()
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Error extracting suggestions: ${e.message}")
-                            null
-                        }
+                        val suggestionsJson =
+                            try {
+                                val suggestionsElement =
+                                    langData.asJsonObject.get("suggestions")
+                                if (suggestionsElement?.isJsonNull == true) null
+                                else suggestionsElement?.asJsonArray?.toString()
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Error extracting suggestions: ${e.message}")
+                                null
+                            }
 
                         // Get local paths for audio files
-                        val localDescriptionAudioUrl = descriptionAudioUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
-                        val localWelcomingAudioUrl = welcomingAudioUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
+                        val localDescriptionAudioUrl =
+                            descriptionAudioUrl?.let { url -> localPaths[url] ?: url }
+                        val localWelcomingAudioUrl =
+                            welcomingAudioUrl?.let { url -> localPaths[url] ?: url }
 
                         // log the localization data for debugging
-                        Log.d(TAG, "Processing localization for peripheral ${peripheral.id} in language $actualLangCode: " +
-                                "descriptionAudioUrl=$localDescriptionAudioUrl, " +
-                                "welcomingAudioUrl=$localWelcomingAudioUrl, suggestionsJson=$suggestionsJson")
-                        // Format duration for UI display
-                        val durationString = audioDuration?.let {
-                            "${it / 60} phút ${it % 60} giây"
-                        } ?: "2 phút 27 giây"
-
-                        val localization = PeripheralLocalization(
-                            id = "${peripheral.id}_${actualLangCode}",
-                            peripheralId = peripheral.id,
-                            languageCode = actualLangCode,
-                            name = safeExtractJsonField(langData.asJsonObject, "name", entityId = peripheral.id) ?: "",
-                            sectionName = "", // Not available in current data structure
-                            description = descriptionText,
-                            descriptionAudioUrl = localDescriptionAudioUrl,
-                            descriptionVideoUrl = descriptionVideoUrl,
-                            descriptionAudioDuration = audioDuration,
-                            welcomingText = welcomingText,
-                            welcomingAudioUrl = localWelcomingAudioUrl,
-                            suggestions = suggestionsJson,
-                            duration = durationString,
-                            macAddress = peripheral.macAddress ?: "",
-                            rssiThreshold = peripheral.rssiThreshold ?: 0.0,
-                            x = peripheral.x ?: 0.0,
-                            y = peripheral.y ?: 0.0,
-                            thumbnailSrc = peripheral.thumbnailSrc ?: "",
-                            imgSrcList = peripheral.imgSrcList ?: "",
-                            sectionId = peripheral.sectionId ?: "",
-                            intId = peripheral.intId ?: 0,
-                            itemNumber = peripheral.itemNumber ?: "",
-                            codeId = peripheral.codeId ?: "",
-                            localizedData = peripheral.localizedData ?: "",
-                            createdAt = peripheral.createdAt ?: System.currentTimeMillis(),
-                            updatedAt = peripheral.updatedAt ?: System.currentTimeMillis()
+                        Log.d(
+                            TAG,
+                            "Processing localization for peripheral ${peripheral.id} in language $actualLangCode: " +
+                                    "descriptionAudioUrl=$localDescriptionAudioUrl, " +
+                                    "welcomingAudioUrl=$localWelcomingAudioUrl, suggestionsJson=$suggestionsJson"
                         )
+                        // Format duration for UI display
+                        val durationString =
+                            audioDuration?.let { "${it / 60} phút ${it % 60} giây" }
+                                ?: "2 phút 27 giây"
+
+                        val localization =
+                            PeripheralLocalization(
+                                id = "${peripheral.id}_${actualLangCode}",
+                                peripheralId = peripheral.id,
+                                languageCode = actualLangCode,
+                                name =
+                                    safeExtractJsonField(
+                                        langData.asJsonObject,
+                                        "name",
+                                        entityId = peripheral.id
+                                    )
+                                        ?: "",
+                                sectionName = "", // Not available in current data structure
+                                description = descriptionText,
+                                descriptionAudioUrl = localDescriptionAudioUrl,
+                                descriptionVideoUrl = descriptionVideoUrl,
+                                descriptionAudioDuration = audioDuration,
+                                welcomingText = welcomingText,
+                                welcomingAudioUrl = localWelcomingAudioUrl,
+                                suggestions = suggestionsJson,
+                                duration = durationString,
+                                macAddress = peripheral.macAddress ?: "",
+                                rssiThreshold = peripheral.rssiThreshold ?: 0.0,
+                                x = peripheral.x ?: 0.0,
+                                y = peripheral.y ?: 0.0,
+                                thumbnailSrc = peripheral.thumbnailSrc ?: "",
+                                imgSrcList = peripheral.imgSrcList ?: "",
+                                sectionId = peripheral.sectionId ?: "",
+                                intId = peripheral.intId ?: 0,
+                                itemNumber = peripheral.itemNumber ?: "",
+                                codeId = peripheral.codeId ?: "",
+                                localizedData = peripheral.localizedData ?: "",
+                                createdAt = peripheral.createdAt
+                                    ?: System.currentTimeMillis(),
+                                updatedAt = peripheral.updatedAt
+                                    ?: System.currentTimeMillis()
+                            )
                         localizations.add(localization)
                     } else {
-                        Log.w(TAG, "❌ LangData is not a JsonObject for $actualLangCode in peripheral ${peripheral.id}")
+                        Log.w(
+                            TAG,
+                            "❌ LangData is not a JsonObject for $actualLangCode in peripheral ${peripheral.id}"
+                        )
                     }
                 }
 
@@ -1082,11 +1189,14 @@ class SyncRepository(
                 if (totalEntities > 0) {
                     val progressIncrement = (2f / totalEntities) // 2% for localization processing
                     _syncProgress.value = _syncProgress.value + progressIncrement
-                    _syncMessage.value = "Processing peripheral localizations... ($processedCount/$totalEntities)"
+                    _syncMessage.value =
+                        "Processing peripheral localizations... ($processedCount/$totalEntities)"
                 }
-
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to process localization for peripheral ${peripheral.id}: ${e.message}")
+                Log.w(
+                    TAG,
+                    "Failed to process localization for peripheral ${peripheral.id}: ${e.message}"
+                )
                 e.printStackTrace()
                 processedCount++
             }
@@ -1096,9 +1206,7 @@ class SyncRepository(
         return localizations
     }
 
-    /**
-     * Process artifact localizations and return the localization entities with local paths
-     */
+    /** Process artifact localizations and return the localization entities with local paths */
     private suspend fun processArtifactLocalizationsAndReturnWithLocalPaths(
         artifacts: List<ArtifactData>,
         localPaths: Map<String, String>
@@ -1123,32 +1231,72 @@ class SyncRepository(
                     val langData = localizedData.get(actualLangCode)
 
                     if (langData?.isJsonObject == true) {
-                        val descriptionAudioUrl = safeExtractJsonField(langData.asJsonObject, "description", "audio", artifact.id)
-                        val descriptionVideoUrl = safeExtractJsonField(langData.asJsonObject, "description", "video", artifact.id)
+                        val descriptionAudioUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "audio",
+                                artifact.id
+                            )
+                        val descriptionVideoUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "video",
+                                artifact.id
+                            )
 
                         // Get local paths for media files
-                        val localDescriptionAudioUrl = descriptionAudioUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
-                        val localDescriptionVideoUrl = descriptionVideoUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
+                        val localDescriptionAudioUrl =
+                            descriptionAudioUrl?.let { url -> localPaths[url] ?: url }
+                        val localDescriptionVideoUrl =
+                            descriptionVideoUrl?.let { url -> localPaths[url] ?: url }
 
-                        val localization = ArtifactLocalization(
-                            id = "${artifact.id}_${actualLangCode}",
-                            artifactId = artifact.id,
-                            languageCode = actualLangCode,
-                            title = safeExtractJsonField(langData.asJsonObject, "name", entityId = artifact.id) ?: "",
-                            description = safeExtractJsonField(langData.asJsonObject, "description", "text", artifact.id),
-                            descriptionAudioUrl = localDescriptionAudioUrl,
-                            descriptionVideoUrl = localDescriptionVideoUrl,
-                            descriptionAudioDuration = safeExtractJsonInt(langData.asJsonObject, "description", "audio_duration", artifact.id),
-                            createdAt = artifact.createdAt ?: System.currentTimeMillis(),
-                            updatedAt = artifact.updatedAt ?: System.currentTimeMillis()
-                        )
+                        // Get local paths for thumbnail and images
+                        val thumbnailSrc =
+                            localPaths[artifact.thumbnailSrc] ?: artifact.thumbnailSrc
+                        val imgSrcList = artifact.imgSrcList // JSON string, already contains URLs
+
+                        val localization =
+                            ArtifactLocalization(
+                                id = "${artifact.id}_${actualLangCode}",
+                                artifactId = artifact.id,
+                                languageCode = actualLangCode,
+                                title =
+                                    safeExtractJsonField(
+                                        langData.asJsonObject,
+                                        "name",
+                                        entityId = artifact.id
+                                    )
+                                        ?: "",
+                                description =
+                                    safeExtractJsonField(
+                                        langData.asJsonObject,
+                                        "description",
+                                        "text",
+                                        artifact.id
+                                    ),
+                                descriptionAudioUrl = localDescriptionAudioUrl,
+                                descriptionVideoUrl = localDescriptionVideoUrl,
+                                descriptionAudioDuration =
+                                    safeExtractJsonInt(
+                                        langData.asJsonObject,
+                                        "description",
+                                        "audio_duration",
+                                        artifact.id
+                                    ),
+                                thumbnailSrc = thumbnailSrc.toString(),
+                                imgSrcList = imgSrcList.toString(),
+                                createdAt = artifact.createdAt
+                                    ?: System.currentTimeMillis(),
+                                updatedAt = artifact.updatedAt ?: System.currentTimeMillis()
+                            )
                         localizations.add(localization)
                     } else {
-                        Log.w(TAG, "❌ LangData is not a JsonObject for $actualLangCode in artifact ${artifact.id}")
+                        Log.w(
+                            TAG,
+                            "❌ LangData is not a JsonObject for $actualLangCode in artifact ${artifact.id}"
+                        )
                     }
                 }
 
@@ -1158,11 +1306,14 @@ class SyncRepository(
                 if (totalEntities > 0) {
                     val progressIncrement = (2f / totalEntities) // 2% for localization processing
                     _syncProgress.value = _syncProgress.value + progressIncrement
-                    _syncMessage.value = "Processing artifact localizations... ($processedCount/$totalEntities)"
+                    _syncMessage.value =
+                        "Processing artifact localizations... ($processedCount/$totalEntities)"
                 }
-
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to process localization for artifact ${artifact.id}: ${e.message}")
+                Log.w(
+                    TAG,
+                    "Failed to process localization for artifact ${artifact.id}: ${e.message}"
+                )
                 e.printStackTrace()
                 processedCount++
             }
@@ -1172,9 +1323,7 @@ class SyncRepository(
         return localizations
     }
 
-    /**
-     * Process section localizations and return the localization entities with local paths
-     */
+    /** Process section localizations and return the localization entities with local paths */
     private suspend fun processSectionLocalizationsAndReturnWithLocalPaths(
         sections: List<SectionData>,
         localPaths: Map<String, String>
@@ -1199,27 +1348,53 @@ class SyncRepository(
                     val langData = localizedData.get(actualLangCode)
 
                     if (langData?.isJsonObject == true) {
-                        val welcomingAudioUrl = safeExtractJsonField(langData.asJsonObject, "welcoming", "audio", section.id)
+                        val welcomingAudioUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "welcoming",
+                                "audio",
+                                section.id
+                            )
 
                         // Get local path for welcoming audio
-                        val localWelcomingAudioUrl = welcomingAudioUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
+                        val localWelcomingAudioUrl =
+                            welcomingAudioUrl?.let { url -> localPaths[url] ?: url }
 
-                        val localization = SectionLocalization(
-                            id = "${section.id}_${actualLangCode}",
-                            sectionId = section.id,
-                            languageCode = actualLangCode,
-                            name = safeExtractJsonField(langData.asJsonObject, "name", entityId = section.id) ?: "",
-                            description = safeExtractJsonField(langData.asJsonObject, "description", entityId = section.id),
-                            welcomingText = safeExtractJsonField(langData.asJsonObject, "welcoming", "text", section.id),
-                            welcomingAudioUrl = localWelcomingAudioUrl,
-                            createdAt = section.createdAt ?: System.currentTimeMillis(),
-                            updatedAt = section.updatedAt ?: System.currentTimeMillis()
-                        )
+                        val localization =
+                            SectionLocalization(
+                                id = "${section.id}_${actualLangCode}",
+                                sectionId = section.id,
+                                languageCode = actualLangCode,
+                                name =
+                                    safeExtractJsonField(
+                                        langData.asJsonObject,
+                                        "name",
+                                        entityId = section.id
+                                    )
+                                        ?: "",
+                                description =
+                                    safeExtractJsonField(
+                                        langData.asJsonObject,
+                                        "description",
+                                        entityId = section.id
+                                    ),
+                                welcomingText =
+                                    safeExtractJsonField(
+                                        langData.asJsonObject,
+                                        "welcoming",
+                                        "text",
+                                        section.id
+                                    ),
+                                welcomingAudioUrl = localWelcomingAudioUrl,
+                                createdAt = section.createdAt ?: System.currentTimeMillis(),
+                                updatedAt = section.updatedAt ?: System.currentTimeMillis()
+                            )
                         localizations.add(localization)
                     } else {
-                        Log.w(TAG, "❌ LangData is not a JsonObject for $actualLangCode in section ${section.id}")
+                        Log.w(
+                            TAG,
+                            "❌ LangData is not a JsonObject for $actualLangCode in section ${section.id}"
+                        )
                     }
                 }
 
@@ -1229,9 +1404,9 @@ class SyncRepository(
                 if (totalEntities > 0) {
                     val progressIncrement = (2f / totalEntities) // 2% for localization processing
                     _syncProgress.value = _syncProgress.value + progressIncrement
-                    _syncMessage.value = "Processing section localizations... ($processedCount/$totalEntities)"
+                    _syncMessage.value =
+                        "Processing section localizations... ($processedCount/$totalEntities)"
                 }
-
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to process localization for section ${section.id}: ${e.message}")
                 e.printStackTrace()
@@ -1244,9 +1419,13 @@ class SyncRepository(
     }
 
     /**
-     * Process route localizations with local paths (for structure analysis - no actual localization table yet)
+     * Process route localizations with local paths (for structure analysis - no actual localization
+     * table yet)
      */
-    private suspend fun processRouteLocalizationsWithLocalPaths(routes: List<RouteData>, localPaths: Map<String, String>) {
+    private suspend fun processRouteLocalizationsWithLocalPaths(
+        routes: List<RouteData>,
+        localPaths: Map<String, String>
+    ) {
         routes.forEach { route ->
             try {
                 Log.d(TAG, "=== Processing route ${route.id} ===")
@@ -1259,17 +1438,30 @@ class SyncRepository(
                     localizedData?.keySet()?.firstOrNull()?.let { firstLang ->
                         val langData = localizedData.get(firstLang)
                         // Example: get local paths for audio/video if present
-                        val descriptionAudioUrl = safeExtractJsonField(langData.asJsonObject, "description", "audio", route.id)
-                        val descriptionVideoUrl = safeExtractJsonField(langData.asJsonObject, "description", "video", route.id)
+                        val descriptionAudioUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "audio",
+                                route.id
+                            )
+                        val descriptionVideoUrl =
+                            safeExtractJsonField(
+                                langData.asJsonObject,
+                                "description",
+                                "video",
+                                route.id
+                            )
 
-                        val localDescriptionAudioUrl = descriptionAudioUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
-                        val localDescriptionVideoUrl = descriptionVideoUrl?.let { url ->
-                            localPaths[url] ?: url
-                        }
+                        val localDescriptionAudioUrl =
+                            descriptionAudioUrl?.let { url -> localPaths[url] ?: url }
+                        val localDescriptionVideoUrl =
+                            descriptionVideoUrl?.let { url -> localPaths[url] ?: url }
 
-                        Log.d(TAG, "Route $firstLang: local audio=$localDescriptionAudioUrl, local video=$localDescriptionVideoUrl")
+                        Log.d(
+                            TAG,
+                            "Route $firstLang: local audio=$localDescriptionAudioUrl, local video=$localDescriptionVideoUrl"
+                        )
                     }
                 } else {
                     Log.d(TAG, "Route has no localized data")
@@ -1290,86 +1482,60 @@ class SyncRepository(
         return count
     }
 
-    /**
-     * Get all peripherals (for UI)
-     */
+    /** Get all peripherals (for UI) */
     fun getAllPeripherals() = database.peripheralDao().getAllPeripherals()
 
-    /**
-     * NEW: Get localized peripherals by floor
-     */
+    /** NEW: Get localized peripherals by floor */
     suspend fun getLocalizedPeripheralsByFloor(floor: Int, languageCode: String) =
         database.peripheralLocalizationDao().getLocalizedPeripheralsByFloor(floor, languageCode)
 
-    /**
-     * Get peripheral by MAC address
-     */
+    /** Get peripheral by MAC address */
     suspend fun getPeripheralByMac(macAddress: String) =
         database.peripheralDao().getPeripheralByMac(macAddress)
 
-    /**
-     * Get peripherals by floor
-     */
+    /** Get peripherals by floor */
     suspend fun getPeripheralsByFloor(floor: Int) =
         database.peripheralDao().getPeripheralsByFloor(floor)
 
-    /**
-     * Get all localized peripherals
-     */
+    /** Get all localized peripherals */
     suspend fun getAllLocalizedPeripherals(languageCode: String) =
         database.peripheralLocalizationDao().getAllLocalizedPeripherals(languageCode)
 
-    /**
-     * Get all sections
-     */
+    /** Get all sections */
     suspend fun getAllSections() = database.sectionDao().getAllSections()
 
-    /**
-     * Get sections by floor
-     */
-    suspend fun getSectionsByFloor(floor: Int) =
-        database.sectionDao().getSectionsByFloor(floor)
+    /** Get sections by floor */
+    suspend fun getSectionsByFloor(floor: Int) = database.sectionDao().getSectionsByFloor(floor)
 
-    /**
-     * Get localized sections by floor
-     */
+    /** Get localized sections by floor */
     suspend fun getLocalizedSectionsByFloor(floor: Int, languageCode: String) =
         database.sectionLocalizationDao().getLocalizedSectionsByFloor(floor, languageCode)
 
     suspend fun getAllLocalizedSections(languageCode: String) =
         database.sectionLocalizationDao().getAllLocalizedSections(languageCode)
 
-    /**
-     * Get all routes
-     */
+    /** Get all routes */
     suspend fun getAllRoutes() = database.routeDao().getAllRoutes()
 
-    /**
-     * Get all artifacts
-     */
+    /** Get all artifacts */
     suspend fun getAllArtifacts() = database.artifactDao().getAllArtifacts()
 
-    /**
-     * Get artifacts by peripheral ID
-     */
+    /** Get artifacts by peripheral ID */
     suspend fun getArtifactsByPeripheralId(peripheralId: String) =
         database.artifactDao().getArtifactsByPeripheralId(peripheralId)
 
-    /**
-     * Get localized artifacts
-     */
+    /** Get localized artifacts */
     suspend fun getLocalizedArtifacts(languageCode: String) =
         database.artifactLocalizationDao().getAllLocalizedArtifacts(languageCode)
 
-    /**
-     * Get app config value
-     */
-    suspend fun getConfigValue(key: String) =
-        database.appConfigDao().getConfigValue(key)
+    suspend fun getAllLocalizedArtifactsByPeripheralId(peripheralId: String, languageCode: String) =
+        database.artifactLocalizationDao()
+            .getAllLocalizedArtifactsByPeripheralId(peripheralId, languageCode)
 
-    /**
-     * Clear all data (for fresh sync)
-     */
+    /** Get app config value */
+    suspend fun getConfigValue(key: String) = database.appConfigDao().getConfigValue(key)
+
+    /** Clear all data (for fresh sync) */
     suspend fun clearAllData() {
         database.peripheralDao().deleteAll()
         database.artifactDao().deleteAll()
@@ -1378,9 +1544,7 @@ class SyncRepository(
         database.appConfigDao().deleteConfig(SyncDatabase.LAST_PULLED_AT_KEY)
     }
 
-    /**
-     * Perform sync - exactly like WatermelonDB's synchronize()
-     */
+    /** Perform sync - exactly like WatermelonDB's synchronize() */
     suspend fun synchronize(): Result<SyncResult> {
         return try {
             _syncState.value = SyncState.SYNCING
@@ -1393,11 +1557,12 @@ class SyncRepository(
             _syncProgress.value = 10f
             _syncMessage.value = "Downloading peripheral data..."
 
-            val response = api.pullChanges(
-                lastPulledAt = lastPulledAt,
-                schemaVersion = 1,
-                accessToken = ApiConstants.API_TOKEN
-            )
+            val response =
+                api.pullChanges(
+                    lastPulledAt = lastPulledAt,
+                    schemaVersion = 1,
+                    accessToken = ApiConstants.API_TOKEN
+                )
 
             if (response.isSuccessful) {
                 val syncResponse = response.body()!!
@@ -1418,9 +1583,13 @@ class SyncRepository(
                 _syncMessage.value = "Updating database..."
 
                 // Update last pulled timestamp
-                database.appConfigDao().setConfig(
-                    AppConfig(SyncDatabase.LAST_PULLED_AT_KEY, syncResponse.timestamp.toString())
-                )
+                database.appConfigDao()
+                    .setConfig(
+                        AppConfig(
+                            SyncDatabase.LAST_PULLED_AT_KEY,
+                            syncResponse.timestamp.toString()
+                        )
+                    )
 
                 _syncProgress.value = 90f
                 _syncMessage.value = "Downloading media files..."
@@ -1493,38 +1662,32 @@ class SyncRepository(
         _syncMessage.value = "Updating app configuration..."
         changes.appConfig?.let { configChanges ->
             if (configChanges.created.isNotEmpty()) {
-                database.appConfigDao().setConfigs(
-                    configChanges.created.map { it.toEntity() }
-                )
+                database.appConfigDao().setConfigs(configChanges.created.map { it.toEntity() })
                 Log.d(TAG, "Created ${configChanges.created.size} app configs")
             }
 
             if (configChanges.updated.isNotEmpty()) {
-                database.appConfigDao().setConfigs(
-                    configChanges.updated.map { it.toEntity() }
-                )
+                database.appConfigDao().setConfigs(configChanges.updated.map { it.toEntity() })
                 Log.d(TAG, "Updated ${configChanges.updated.size} app configs")
             }
 
             if (configChanges.deleted.isNotEmpty()) {
-                configChanges.deleted.forEach { key ->
-                    database.appConfigDao().deleteConfig(key)
-                }
+                configChanges.deleted.forEach { key -> database.appConfigDao().deleteConfig(key) }
                 Log.d(TAG, "Deleted ${configChanges.deleted.size} app configs")
             }
         }
     }
 
-    /**
-     * Get a localized peripheral by id and language code
-     */
-    suspend fun getLocalizedPeripheralById(peripheralId: String, languageCode: String): PeripheralLocalization? =
-        database.peripheralLocalizationDao().getPeripheralLocalization(peripheralId, languageCode)
+    /** Get a localized peripheral by id and language code */
+    suspend fun getLocalizedPeripheralById(
+        peripheralId: String,
+        languageCode: String
+    ): PeripheralLocalization? =
+        database.peripheralLocalizationDao()
+            .getPeripheralLocalization(peripheralId, languageCode)
 }
 
-/**
- * Sync states
- */
+/** Sync states */
 enum class SyncState {
     IDLE,
     SYNCING,
@@ -1532,11 +1695,5 @@ enum class SyncState {
     FAILED
 }
 
-/**
- * Sync result
- */
-data class SyncResult(
-    val success: Boolean,
-    val timestamp: Long,
-    val changesApplied: Int
-)
+/** Sync result */
+data class SyncResult(val success: Boolean, val timestamp: Long, val changesApplied: Int)

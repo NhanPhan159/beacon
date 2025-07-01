@@ -8,14 +8,6 @@ enum class BottomSheetSnapPoint(val percentage: Float) {
 
 enum class BottomSheetContent {
     STORY_LIST,
-    PLAYLIST
+    PLAYLIST,
+    DETAIL,
 }
-
-// Used for displaying items from the audio queue (MediaItem)
-data class PlaylistItem(
-    val title: String,
-    val status: String,
-    val duration: String,
-    val progress: Float,
-    val isPlaying: Boolean
-)

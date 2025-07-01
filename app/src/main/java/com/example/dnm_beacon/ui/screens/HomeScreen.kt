@@ -212,7 +212,7 @@ fun HomeScreen(
                         Modifier
                             .fillMaxWidth()
                             .clickable {
-                                mapViewModel.setAppMode(AppMode.EXPLORE)
+                                mapViewModel.setAppMode(AppMode.DISCOVERY)
                                 onNavigateToMap()
                                 navController.navigate("map") {
                                     popUpTo(navController.graph.startDestinationId) { saveState = true }

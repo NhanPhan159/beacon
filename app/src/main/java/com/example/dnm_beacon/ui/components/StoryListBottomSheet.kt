@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.components
 
+import android.util.Log
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,6 +30,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.example.dnm_beacon.services.MediaItem
 import com.example.dnm_beacon.services.MediaPlaylistService
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.dnm_beacon.ui.map.Floor
+import com.example.dnm_beacon.ui.components.bottomsheet.PlaylistItemView
+import com.example.dnm_beacon.ui.components.bottomsheet.PlaylistItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +48,7 @@ fun StoryListBottomSheet(
     onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
     contentType: BottomSheetContent = BottomSheetContent.STORY_LIST,
     onContentTypeChange: (BottomSheetContent) -> Unit = {},
-    currentFloor: com.example.dnm_beacon.ui.map.Floor,
+    currentFloor: Floor,
     playlistService: MediaPlaylistService
 ) {
     val density = LocalDensity.current
@@ -135,24 +145,53 @@ fun StoryListBottomSheet(
     val statusWaiting = stringResource("playlist_status_waiting")
 
     // Get header strings
-    val storyListTitle = stringResource("story_list_title")
+    val storyListTitle = stringResource("story_list_title") // As in the image
     val playlistTitle = stringResource("playlist_title")
 
-    // Sample playlist data (will be replaced with server data)
-//    val queue = playlistService?.queue ?: emptyList()
+    // Get real-time data from playlist service
     val queue by playlistService.queueFlow.collectAsState()
-    val playlistItems = remember(queue, statusPlaying, statusWaiting) {
+    val currentItem by playlistService.currentItem.collectAsState()
+    val currentPosition by playlistService.currentPosition.collectAsState()
+    val totalDuration by playlistService.totalDuration.collectAsState()
+    val progress by playlistService.progress.collectAsState()
+    val isServicePlaying by playlistService.isPlayingFlow.collectAsState()
+
+    val playlistItems = remember(
+        queue,
+        currentItem,
+        currentPosition,
+        totalDuration,
+        progress,
+        isServicePlaying,
+        statusPlaying,
+        statusWaiting
+    ) {
         queue.mapIndexed { idx, item ->
+            val isCurrentlyPlaying = currentItem?.id == item.id &&
+                    currentItem?.url == item.url &&
+                    isServicePlaying
             PlaylistItem(
                 title = item.name,
-                status = if (idx == 0) statusPlaying else statusWaiting,
-                duration = item.duration?.let {
-                    "${it / 60}:${
-                        (it % 60).toString().padStart(2, '0')
-                    }"
-                } ?: "",
-                progress = if (idx == 0) 0.3f else 0.0f, // TODO: replace with real progress if available
-                isPlaying = idx == 0 // Only first item is playing
+                status = if (isCurrentlyPlaying) statusPlaying else statusWaiting,
+                duration = if (isCurrentlyPlaying) {
+                    val seconds = currentPosition / 1000
+                    val minutes = seconds / 60
+                    val remainingSeconds = seconds % 60
+                    "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+                } else "0:00",
+                totalDuration = if (isCurrentlyPlaying) {
+                    val seconds = totalDuration / 1000
+                    val minutes = seconds / 60
+                    val remainingSeconds = seconds % 60
+                    "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+                } else {
+                    item.duration?.let {
+                        "${it / 60}:${(it % 60).toString().padStart(2, '0')}"
+                    } ?: ""
+                },
+                progress = if (isCurrentlyPlaying) progress else 0.0f,
+                isPlaying = isCurrentlyPlaying,
+                imageUrl = null
             )
         }
     }
@@ -162,15 +201,6 @@ fun StoryListBottomSheet(
         println("StoryListBottomSheet: Loaded ${playlistItems.size} playlist items")
         playlistItems.forEachIndexed { index, item ->
             println("StoryListBottomSheet: Item $index: ${item.title}, Status: ${item.status}, Duration: ${item.duration}")
-        }
-    }
-
-    // Calculate items to show based on snap point (moved outside LazyColumn)
-    val storyItemsToShow = remember(currentSnapPoint, localizedStoryItems.size) {
-        when (currentSnapPoint) {
-            BottomSheetSnapPoint.MINIMIZED -> 3
-            BottomSheetSnapPoint.MEDIUM -> localizedStoryItems.size
-            BottomSheetSnapPoint.EXPANDED -> localizedStoryItems.size
         }
     }
 
@@ -222,24 +252,23 @@ fun StoryListBottomSheet(
                     when (contentType) {
                         BottomSheetContent.STORY_LIST -> storyListTitle
                         BottomSheetContent.PLAYLIST -> playlistTitle
+                        BottomSheetContent.DETAIL -> ""
                     },
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp)
                     .wrapContentWidth(Alignment.CenterHorizontally)
+                    .padding(bottom = 4.dp)
             )
-
-            Spacer(Modifier.height(8.dp))
 
             // Scrollable content with optimized item count
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 16.dp), // More padding for modern look
+                verticalArrangement = Arrangement.spacedBy(12.dp) // More space between cards
             ) {
                 when (contentType) {
                     BottomSheetContent.STORY_LIST -> {
@@ -249,22 +278,23 @@ fun StoryListBottomSheet(
                                 StoryListItemSkeleton()
                             }
                         } else {
-                            // PERFORMANCE BOOST: Use pre-processed localized data directly!
+                            // Use pre-processed localized data directly!
                             items(
-                                items = localizedStoryItems.take(storyItemsToShow),
+                                items = localizedStoryItems,
                                 key = { item -> item.peripheralId }
                             ) { localizedItem ->
                                 val index = localizedStoryItems.indexOf(localizedItem)
-                                // Use thumbnailSrc if not blank, else fallback to a placeholder
                                 val imageUrl =
-                                    if (!localizedItem.thumbnailSrc.isNullOrBlank()) localizedItem.thumbnailSrc else null
+                                    if (localizedItem.thumbnailSrc.isNotBlank()) localizedItem.thumbnailSrc else null
+
                                 StoryListItem(
                                     title = localizedItem.name,
-                                    duration = localizedItem.duration ?: "2 phút 27 giây",
+                                    duration = "${localizedItem.descriptionAudioDuration ?: "60"}s",
                                     sectionName = localizedItem.sectionName,
                                     imageUrl = imageUrl,
                                     isSelected = index == 0, // First item selected
-                                    isActive = index == 2    // Third item active
+                                    isActive = index == 2,    // Third item active
+                                    number = index + 1 // Show 1-based numbering
                                 )
                             }
                         }
@@ -275,18 +305,62 @@ fun StoryListBottomSheet(
                             items = playlistItems,
                             key = { it.title }
                         ) { item ->
+                            Spacer(Modifier.height(8.dp))
                             PlaylistItemView(
                                 item = item,
-                                onPlayPause = { /* Handle play/pause */ },
-                                onNext = { /* Handle next */ },
-                                onPrevious = { /* Handle previous */ }
+                                onPlayPause = {
+                                    if (item.isPlaying) {
+                                        playlistService.pause()
+                                    } else {
+                                        // Find the corresponding MediaItem in the queue by title (name)
+                                        val mediaItem = queue.find { it.name == item.title }
+                                        if (mediaItem != null) {
+                                            // Check if this is the current item or if nothing is playing
+                                            val canPlay = currentItem == null ||
+                                                    (currentItem?.id == mediaItem.id && currentItem?.url == mediaItem.url)
+
+                                            if (canPlay) {
+                                                playlistService.resume()
+                                            }
+                                        }
+                                    }
+                                },
+                                                                onNext = {
+                                    // Only allow skip if this is the currently playing item
+                                    if (item.isPlaying) {
+                                        playlistService.skipToNext()
+                                    }
+                                },
+                                onPrevious = { /* Handle previous */ },
+                                onSeek = { seekPosition ->
+                                    if (item.isPlaying) {
+                                        val seekPositionMs = (seekPosition * totalDuration).toInt()
+                                        playlistService.seekTo(seekPositionMs)
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    BottomSheetContent.DETAIL -> {
+                        // Show minimal content since detail is in floating card
+                        item {
+                            Text(
+                                text = stringResource("beacon_detail_active"),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                color = Color(0xFF666666),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentWidth(Alignment.CenterHorizontally)
+                                    .padding(vertical = 32.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(32.dp)) // More space at the bottom
         }
     }
 }

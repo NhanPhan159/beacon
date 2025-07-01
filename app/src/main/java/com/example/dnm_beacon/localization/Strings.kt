@@ -5,7 +5,7 @@ import com.example.dnm_beacon.state.rememberLanguageState
 import com.example.dnm_beacon.constants.LanguageConstants
 
 object Strings {
-    
+
     private val translations = mapOf(
         // Home Screen
         "welcome_message" to mapOf(
@@ -53,15 +53,15 @@ object Strings {
             "th" to "เสียงตามทุกย่างก้าว"
         ),
         "explore_mode" to mapOf(
-            "vi" to "Explore Mode",
-            "en" to "Explore Mode",
-            "ja" to "探索モード",
-            "ko" to "탐색 모드",
-            "zh" to "探索模式",
-            "fr" to "Mode Exploration",
-            "de" to "Erkundungsmodus",
-            "es" to "Modo Exploración",
-            "th" to "โหมดสำรวจ"
+            "vi" to "Discovery Mode",
+            "en" to "Discovery Mode",
+            "ja" to "ディスカバリーモード",
+            "ko" to "디스커버리 모드",
+            "zh" to "发现模式",
+            "fr" to "Mode Découverte",
+            "de" to "Entdeckungsmodus",
+            "es" to "Modo Descubrimiento",
+            "th" to "โหมดค้นพบ"
         ),
         "explore_mode_desc" to mapOf(
             "vi" to "Khám phá theo cách của bạn.",
@@ -129,7 +129,7 @@ object Strings {
             "es" to "MUSEO DE\nDA NANG",
             "th" to "พิพิธภัณฑ์\nดานัง"
         ),
-        
+
         // MapScreen UI strings
         "auto_mode_short" to mapOf(
             "vi" to "Tự động",
@@ -144,25 +144,25 @@ object Strings {
         ),
         "explore_mode_short" to mapOf(
             "vi" to "Khám phá",
-            "en" to "Explore",
-            "ja" to "探索",
-            "ko" to "탐색",
-            "zh" to "探索",
-            "fr" to "Explorer",
-            "de" to "Erkunden",
-            "es" to "Explorar",
-            "th" to "สำรวจ"
+            "en" to "Discovery",
+            "ja" to "ディスカバリー",
+            "ko" to "디스커버리",
+            "zh" to "发现",
+            "fr" to "Découverte",
+            "de" to "Entdecken",
+            "es" to "Descubrir",
+            "th" to "ค้นพบ"
         ),
         "switch_to_explore_mode" to mapOf(
             "vi" to "Chuyển sang chế độ khám phá",
-            "en" to "Switch to Explore Mode",
-            "ja" to "探索モードに切り替え",
-            "ko" to "탐색 모드로 전환",
-            "zh" to "切换到探索模式",
-            "fr" to "Passer en mode exploration",
-            "de" to "Zum Erkundungsmodus wechseln",
-            "es" to "Cambiar a modo exploración",
-            "th" to "เปลี่ยนเป็นโหมดสำรวจ"
+            "en" to "Switch to Discovery Mode",
+            "ja" to "ディスカバリーモードに切り替え",
+            "ko" to "디스커버리 모드로 전환",
+            "zh" to "切换到发现模式",
+            "fr" to "Passer en mode découverte",
+            "de" to "Zum Entdeckungsmodus wechseln",
+            "es" to "Cambiar a modo descubrimiento",
+            "th" to "เปลี่ยนเป็นโหมดค้นพบ"
         ),
         "back_to_story_list" to mapOf(
             "vi" to "Về danh sách câu chuyện",
@@ -186,7 +186,7 @@ object Strings {
             "es" to "Cambiar tamaño de hoja",
             "th" to "เปลี่ยนขนาดแผ่น"
         ),
-        
+
         // Bottom sheet titles
         "story_list_title" to mapOf(
             "vi" to "Danh sách câu chuyện",
@@ -210,7 +210,7 @@ object Strings {
             "es" to "Lista de reproducción",
             "th" to "เพลย์ลิสต์"
         ),
-        
+
         // Playlist status (UI elements only)
         "playlist_status_playing" to mapOf(
             "vi" to "Đang phát",
@@ -234,7 +234,30 @@ object Strings {
             "es" to "Esperando",
             "th" to "รอ"
         ),
-        
+
+        // Beacon detail strings
+        "beacon_detail_title" to mapOf(
+            "vi" to "Chi tiết điểm tham quan",
+            "en" to "Beacon Details",
+            "ja" to "ビーコン詳細",
+            "ko" to "비콘 세부정보",
+            "zh" to "信标详情",
+            "fr" to "Détails du beacon",
+            "de" to "Beacon-Details",
+            "es" to "Detalles del beacon",
+            "th" to "รายละเอียดบีคอน"
+        ),
+        "beacon_detail_active" to mapOf(
+            "vi" to "Đang hiển thị thông tin điểm tham quan",
+            "en" to "Showing beacon information",
+            "ja" to "ビーコン情報を表示中",
+            "ko" to "비콘 정보 표시 중",
+            "zh" to "正在显示信标信息",
+            "fr" to "Affichage des informations du beacon",
+            "de" to "Beacon-Informationen werden angezeigt",
+            "es" to "Mostrando información del beacon",
+            "th" to "กำลังแสดงข้อมูลบีคอน"
+
         // AI Assistant strings
         "suggestions" to mapOf(
             "vi" to "Gợi ý",
@@ -248,7 +271,7 @@ object Strings {
             "th" to "คำแนะนำ"
         )
     )
-    
+
     fun get(key: String, languageCode: String): String {
         // Handle Vietnamese variants by mapping them to base "vi" translations
         val effectiveLanguageCode = if (LanguageConstants.isVietnamese(languageCode)) {
@@ -256,10 +279,10 @@ object Strings {
         } else {
             languageCode
         }
-        
-        return translations[key]?.get(effectiveLanguageCode) 
-            ?: translations[key]?.get("en") 
-            ?: translations[key]?.get("vi") 
+
+        return translations[key]?.get(effectiveLanguageCode)
+            ?: translations[key]?.get("en")
+            ?: translations[key]?.get("vi")
             ?: key
     }
 }
@@ -268,4 +291,4 @@ object Strings {
 fun stringResource(key: String): String {
     val currentLanguage = rememberLanguageState()
     return Strings.get(key, currentLanguage.code)
-} 
+}

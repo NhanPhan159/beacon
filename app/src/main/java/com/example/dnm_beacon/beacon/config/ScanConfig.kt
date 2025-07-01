@@ -10,4 +10,4 @@ data class ScanConfig(
     companion object {
         fun default() = ScanConfig()
     }
-} 
+}

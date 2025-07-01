@@ -4,11 +4,16 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.dsl.cameraOptions
+import com.mapbox.maps.plugin.animation.MapAnimationOptions
+import com.mapbox.maps.plugin.animation.flyTo
+import com.mapbox.maps.plugin.animation.easeTo
 import com.example.dnm_beacon.ui.map.MapConstants
 import com.example.dnm_beacon.ui.map.Floor
 import com.example.dnm_beacon.ui.map.FloorData
 import com.example.dnm_beacon.models.TourRoute
 import com.example.dnm_beacon.models.TourProgress
+import com.example.dnm_beacon.utils.DevUtils
 
 enum class MapMode {
     NORMAL,     // Regular map view
@@ -17,7 +22,7 @@ enum class MapMode {
 
 enum class AppMode {
     AUTO,       // Auto mode - Audio follows user steps
-    EXPLORE     // Manual/Explore mode - User explores at their own pace
+    DISCOVERY   // Discovery mode - User explores at their own pace
 }
 
 enum class GuideState {
@@ -32,6 +37,9 @@ enum class PeripheralRenderingMode {
 }
 
 class MapViewModel : ViewModel() {
+
+    // MapboxMap reference for animations (will be set from UI)
+    private var mapboxMap: com.mapbox.maps.MapboxMap? = null
 
     // Consolidated app state to reduce recomposition
     private val _appState = mutableStateOf(
@@ -102,7 +110,7 @@ class MapViewModel : ViewModel() {
     }
 
     fun toggleAppMode() {
-        setAppMode(if (_appState.value.appMode == AppMode.AUTO) AppMode.EXPLORE else AppMode.AUTO)
+        setAppMode(if (_appState.value.appMode == AppMode.AUTO) AppMode.DISCOVERY else AppMode.AUTO)
     }
 
     fun setMapMode(mode: MapMode) {
@@ -182,6 +190,10 @@ class MapViewModel : ViewModel() {
     }
 
     // Map-related methods
+    fun setMapboxMap(map: com.mapbox.maps.MapboxMap) {
+        mapboxMap = map
+    }
+
     fun setCurrentFloor(floor: Floor) {
         _mapState.value = _mapState.value.copy(currentFloor = floor)
     }
@@ -212,21 +224,32 @@ class MapViewModel : ViewModel() {
         _mapState.value = _mapState.value.copy(isFloorImageVisible = visible)
     }
 
-    fun moveToLocation(longitude: Double, latitude: Double, zoom: Double = MapConstants.INITIAL_ZOOM) {
-        setCameraPosition(
-            CameraOptions.Builder()
-                .center(Point.fromLngLat(longitude, latitude))
-                .zoom(zoom)
-                .build()
-        )
+    fun moveToLocation(longitude: Double, latitude: Double, zoom: Double = MapConstants.INITIAL_ZOOM, animate: Boolean = true) {
+        val cameraOptions = cameraOptions {
+            center(Point.fromLngLat(longitude, latitude))
+            zoom(zoom)
+        }
+
+        if (animate && mapboxMap != null) {
+            // Use flyTo for smooth animation with curved path
+            mapboxMap?.flyTo(
+                cameraOptions,
+                MapAnimationOptions.mapAnimationOptions {
+                    duration(2000) // 2 seconds animation
+                }
+            )
+        } else {
+            // Fallback to immediate camera position update
+            setCameraPosition(cameraOptions)
+        }
     }
 
-    fun moveToBeacon(beaconX: Double, beaconY: Double, zoom: Double = 19.0) {
+    fun moveToBeacon(beaconX: Double, beaconY: Double, zoom: Double = 19.0, animate: Boolean = true) {
         val point = MapConstants.convertBeaconToLngLat(beaconX, beaconY, currentFloorData.value)
-        moveToLocation(point.longitude(), point.latitude(), zoom)
+        moveToLocation(point.longitude(), point.latitude(), zoom, animate)
     }
 
-    fun moveToBeaconOnFloor(beaconX: Double, beaconY: Double, floor: Floor, zoom: Double = 19.0) {
+    fun moveToBeaconOnFloor(beaconX: Double, beaconY: Double, floor: Floor, zoom: Double = 19.0, animate: Boolean = true) {
         val floorData = MapConstants.getFloorData(floor)
         val point = MapConstants.convertBeaconToLngLat(beaconX, beaconY, floorData)
 
@@ -234,17 +257,124 @@ class MapViewModel : ViewModel() {
             setCurrentFloor(floor)
         }
 
-        moveToLocation(point.longitude(), point.latitude(), zoom)
+        moveToLocation(point.longitude(), point.latitude(), zoom, animate)
     }
 
-    fun centerOnMuseum() {
+    fun centerOnMuseum(animate: Boolean = true) {
         val center = MapConstants.museumCenter
-        moveToLocation(center.longitude(), center.latitude(), MapConstants.INITIAL_ZOOM)
+        moveToLocation(center.longitude(), center.latitude(), MapConstants.INITIAL_ZOOM, animate)
+    }
+
+    /**
+     * Smooth ease to location (gentler animation than flyTo)
+     */
+    fun easeToLocation(longitude: Double, latitude: Double, zoom: Double = MapConstants.INITIAL_ZOOM) {
+        val cameraOptions = cameraOptions {
+            center(Point.fromLngLat(longitude, latitude))
+            zoom(zoom)
+        }
+
+        mapboxMap?.easeTo(
+            cameraOptions,
+            MapAnimationOptions.mapAnimationOptions {
+                duration(1500) // 1.5 seconds for gentler animation
+            }
+        )
+    }
+
+    /**
+     * Smooth ease to beacon location
+     */
+    fun easeToBeacon(beaconX: Double, beaconY: Double, zoom: Double = 19.0) {
+        val point = MapConstants.convertBeaconToLngLat(beaconX, beaconY, currentFloorData.value)
+        easeToLocation(point.longitude(), point.latitude(), zoom)
     }
 
     fun setCurrentBeaconId(beaconId: String?) {
-        println("Setting current beacon ID: $beaconId")
         _mapState.value = _mapState.value.copy(currentBeaconId = beaconId)
+    }
+
+    /**
+     * Convert floor number to Floor enum
+     */
+    private fun getFloorByNumber(floorNumber: Int): Floor {
+        return when (floorNumber) {
+            1 -> Floor.GROUND_FLOOR
+            2 -> Floor.FIRST_FLOOR
+            3 -> Floor.SECOND_FLOOR
+            else -> Floor.GROUND_FLOOR // Default fallback
+        }
+    }
+
+    /**
+     * Switch to floor by number (for automatic floor switching)
+     */
+    fun switchToFloorByNumber(floorNumber: Int) {
+        val targetFloor = getFloorByNumber(floorNumber)
+        if (_mapState.value.currentFloor != targetFloor) {
+            DevUtils.logI("MapViewModel", "Auto-switching to floor $floorNumber (${targetFloor.displayName})")
+            setCurrentFloor(targetFloor)
+        }
+    }
+
+    /**
+     * Move to location with custom animation duration
+     */
+    fun moveToLocationWithDuration(
+        longitude: Double,
+        latitude: Double,
+        zoom: Double = MapConstants.INITIAL_ZOOM,
+        duration: Long = 2000,
+        useFlyTo: Boolean = true
+    ) {
+        val cameraOptions = cameraOptions {
+            center(Point.fromLngLat(longitude, latitude))
+            zoom(zoom)
+        }
+
+        if (mapboxMap != null) {
+            val animationOptions = MapAnimationOptions.mapAnimationOptions {
+                duration(duration)
+            }
+
+            if (useFlyTo) {
+                mapboxMap?.flyTo(cameraOptions, animationOptions)
+            } else {
+                mapboxMap?.easeTo(cameraOptions, animationOptions)
+            }
+        } else {
+            // Fallback to immediate camera position update
+            setCameraPosition(cameraOptions)
+        }
+    }
+
+    /**
+     * Move to beacon with custom animation duration
+     */
+    fun moveToBeaconWithDuration(
+        beaconX: Double,
+        beaconY: Double,
+        zoom: Double = 19.0,
+        duration: Long = 2000,
+        useFlyTo: Boolean = true
+    ) {
+        val point = MapConstants.convertBeaconToLngLat(beaconX, beaconY, currentFloorData.value)
+        moveToLocationWithDuration(point.longitude(), point.latitude(), zoom, duration, useFlyTo)
+    }
+
+    /**
+     * Quick move to location (short duration)
+     */
+    fun quickMoveToLocation(longitude: Double, latitude: Double, zoom: Double = MapConstants.INITIAL_ZOOM) {
+        moveToLocationWithDuration(longitude, latitude, zoom, 800, false) // Use easeTo for quick moves
+    }
+
+    /**
+     * Quick move to beacon (short duration)
+     */
+    fun quickMoveToBeacon(beaconX: Double, beaconY: Double, zoom: Double = 19.0) {
+        val point = MapConstants.convertBeaconToLngLat(beaconX, beaconY, currentFloorData.value)
+        quickMoveToLocation(point.longitude(), point.latitude(), zoom)
     }
 }
 
