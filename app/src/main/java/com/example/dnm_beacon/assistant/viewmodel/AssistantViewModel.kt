@@ -166,4 +166,25 @@ class AssistantViewModel(
     fun isVietnameseSelected(): Boolean {
         return LanguageState.isVietnameseSelected()
     }
+    
+    /**
+     * Test dummy response (for development)
+     */
+    fun testDummyResponse() {
+        viewModelScope.launch {
+            try {
+                _isGettingResponse.value = true
+                repository.clearError()
+                
+                val voiceCode = LanguageState.getCurrentAccentCode()
+                repository.sendMessage("giới thiệu về bảo tàng đà nẵng", voiceCode)
+                
+                Log.d(TAG, "Dummy response test completed")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error testing dummy response", e)
+            } finally {
+                _isGettingResponse.value = false
+            }
+        }
+    }
 } 

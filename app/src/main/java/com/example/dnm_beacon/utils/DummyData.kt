@@ -20,10 +20,10 @@ import com.google.gson.Gson
  */
 object DummyData {
     // TODO: Set to false when switching back to real data
-    const val DUMMY_DATA_ENABLED = true // Set to false to disable dummy data
+    const val DUMMY_DATA_ENABLED = false // Set to false to disable dummy data
     
-    // NOTE: This is currently set to true for UI development
-    // When you want to use real data, set this to false and uncomment database code in screens
+    // NOTE: This is currently set to false for production use with real API
+    // When you want to use dummy data for testing, set this to true
     
     // Dummy Routes
     val DUMMY_ROUTES = listOf(
@@ -290,5 +290,74 @@ object DummyData {
     // Helper function to get dummy peripherals if enabled
     fun getDummyPeripherals(): List<Peripheral> {
         return if (DUMMY_DATA_ENABLED) DUMMY_PERIPHERALS else emptyList()
+    }
+    
+    // Dummy Assistant Response Data
+    data class DummyAssistantResponse(
+        val conversationId: String,
+        val assistantReply: DummyAssistantReply,
+        val hasImages: Boolean
+    )
+    
+    data class DummyAssistantReply(
+        val role: String,
+        val userQuery: String,
+        val content: String
+    )
+    
+    data class DummyImagesResponse(
+        val conversationId: String,
+        val imagePaths: List<String>
+    )
+    
+    // Sample assistant response data for testing
+    val DUMMY_ASSISTANT_RESPONSE = DummyAssistantResponse(
+        conversationId = "5364D0CE40E947B58B6348DC64BF9277_2025-07-01 09:48:55.001499+07:00_a06e17c3-01da-4e6b-9fae-86324c01e9e5_2025-07-01 09:49:03.230475+07:00",
+        assistantReply = DummyAssistantReply(
+            role = "assistant",
+            userQuery = "giới thiệu về bảo tàng đà nẵng",
+            content = """### Giới thiệu về Bảo tàng Đà Nẵng
+
+Bảo tàng Đà Nẵng là một công trình văn hóa tiêu biểu, được xây dựng tại địa chỉ **42-44 Bạch Đằng** và **31 Trần Phú**, thành phố Đà Nẵng. Đây là một điểm nhấn kiến trúc độc đáo bên bờ sông Hàn, kết hợp giữa phong cách truyền thống và công nghệ hiện đại.
+
+#### Lịch sử và vị trí
+- Trước đây, bảo tàng nằm trong khuôn viên Di tích quốc gia đặc biệt **Thành Điện Hải**, biểu tượng của tinh thần yêu nước và ý chí quật cường của người dân Đà Nẵng.
+- Năm 2019, chính quyền thành phố quyết định sử dụng công trình **Tòa Thị chính** (xây dựng từ 1898 - 1900) làm nơi đặt bảo tàng.
+- Công trình mới được thiết kế bởi kiến trúc sư Pháp **Jean François Milou** và dự kiến khánh thành vào ngày **01/04/2025**.
+
+#### Không gian trưng bày
+Bảo tàng trưng bày gần **3.000 tài liệu và hiện vật**, được lựa chọn từ hơn **27.000 tài liệu và hiện vật**. Các không gian trưng bày bao gồm:
+- **Bức tường ảnh**: Giới thiệu tổng quan về lịch sử và văn hóa Đà Nẵng qua 76 bức ảnh và 8 màn hình chiếu.
+- Các thước phim tài liệu giúp du khách khám phá lịch sử thành phố từ quá khứ đến hiện tại.
+
+#### Mục tiêu
+Bảo tàng Đà Nẵng hướng đến việc kết nối quá khứ với hiện tại, giới thiệu lịch sử và văn hóa của thành phố đến du khách trong nước và quốc tế. Đây là một công trình văn hóa hiện đại, tương xứng với tầm vóc của một thành phố "thủ phủ miền Trung".
+
+#### Thời gian mở cửa (sau ngày khánh thành 01/04/2025)
+- **Buổi sáng**: 08h00 - 11h30
+- **Buổi chiều**: 14h00 - 17h00 (ngưng nhận khách sau 16h30)
+- Nghỉ vào thứ Hai và chiều thứ Sáu.
+
+Nếu bạn muốn tìm hiểu thêm hoặc lên kế hoạch tham quan, hãy liên hệ trực tiếp với bảo tàng qua số điện thoại **02363886236**."""
+        ),
+        hasImages = true
+    )
+    
+    val DUMMY_IMAGES_RESPONSE = DummyImagesResponse(
+        conversationId = "5364D0CE40E947B58B6348DC64BF9277_2025-07-01 09:48:55.001499+07:00_a06e17c3-01da-4e6b-9fae-86324c01e9e5_2025-07-01 09:49:03.230475+07:00",
+        imagePaths = listOf(
+            "https://dnmuseum.blob.core.windows.net/dnmuseum-index/322_Gi%E1%BB%9Bi_thi%E1%BB%87u_b%E1%BA%A3o_t%C3%A0ng_%C4%90%C3%A0_N%E1%BA%B5ng.jpg",
+            "https://dnmuseum.blob.core.windows.net/dnmuseum-index/322_Gi%E1%BB%9Bi_thi%E1%BB%87u_B%E1%BA%A3o_t%C3%A0ng_%C4%90%C3%A0_N%E1%BA%B5ng.jpg"
+        )
+    )
+    
+    // Helper function to get dummy assistant response
+    fun getDummyAssistantResponse(): DummyAssistantResponse {
+        return DUMMY_ASSISTANT_RESPONSE
+    }
+    
+    // Helper function to get dummy images response
+    fun getDummyImagesResponse(): DummyImagesResponse {
+        return DUMMY_IMAGES_RESPONSE
     }
 } 

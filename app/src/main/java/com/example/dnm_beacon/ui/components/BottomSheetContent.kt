@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.R
@@ -28,8 +31,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.dnm_beacon.assistant.viewmodel.AssistantViewModel
-import com.example.dnm_beacon.assistant.models.MessageEntity
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +67,10 @@ fun BottomSheetContent(
             listState.animateScrollToItem(0)
         }
     }
+    
+
+    
+
     
     Column(
         modifier = Modifier
@@ -98,13 +106,11 @@ fun BottomSheetContent(
             items(messages) { message ->
                 AssistantMessageItem(message = message)
             }
-            
-            // Show loading indicator if getting response
-            if (isGettingResponse) {
-                item {
-                    LoadingMessage()
-                }
-            }
+        }
+        
+        // Show loading indicator at the bottom if getting response
+        if (isGettingResponse) {
+            LoadingMessage()
         }
         
         // Show recommendations after messages if available
@@ -132,7 +138,8 @@ fun BottomSheetContent(
             onMessageChange = { messageText = it },
             onSendMessage = {
                 if (messageText.isNotBlank()) {
-                    viewModel.sendMessage(messageText)
+                    val currentMessage = messageText
+                    viewModel.sendMessage(currentMessage)
                     messageText = ""
                 }
             },
@@ -209,7 +216,7 @@ private fun ChatHeader(
 @Composable
 private fun LoadingMessage() {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Start
     ) {
         Image(
@@ -232,13 +239,13 @@ private fun LoadingMessage() {
             modifier = Modifier.widthIn(max = 100.dp)
         ) {
             Row(
-                modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp),
+                modifier = Modifier.padding(vertical = 14.dp, horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 repeat(3) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(4.dp)
                             .clip(CircleShape)
                             .background(Color.Gray)
                     )
@@ -296,6 +303,9 @@ private fun ChatInputField(
     isEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = Color.White,
@@ -319,6 +329,7 @@ private fun ChatInputField(
                         fontSize = 14.sp
                     )
                 },
+                modifier = Modifier.weight(1f),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
@@ -327,14 +338,29 @@ private fun ChatInputField(
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent
                 ),
-                modifier = Modifier.weight(1f),
                 maxLines = 1,
                 singleLine = true,
                 enabled = isEnabled,
-                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Send
+                ),
+                keyboardActions = KeyboardActions(
+                    onSend = {
+                        if (message.isNotBlank() && isEnabled) {
+                            onSendMessage()
+                            focusManager.clearFocus()
+                        }
+                    }
+                )
             )
             IconButton(
-                onClick = onSendMessage,
+                onClick = {
+                    if (message.isNotBlank() && isEnabled) {
+                        onSendMessage()
+                        focusManager.clearFocus()
+                    }
+                },
                 enabled = message.isNotBlank() && isEnabled
             ) {
                 Icon(

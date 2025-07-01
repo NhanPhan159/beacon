@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import com.example.dnm_beacon.assistant.api.AssistantApi
 import com.example.dnm_beacon.assistant.models.*
 import com.example.dnm_beacon.config.ApiConstants
+import com.example.dnm_beacon.utils.DummyData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -112,12 +113,17 @@ class AssistantRepository(
      */
     @RequiresApi(Build.VERSION_CODES.M)
     suspend fun sendMessage(userQuery: String, voiceCode: String): MessageEntity {
-        if (!isInternetAvailable()) {
-            throw Exception("No internet connection available")
-        }
-        
         if (userQuery.isBlank()) {
             throw Exception("Message cannot be empty")
+        }
+        
+        // Use dummy data for testing if enabled
+        if (DummyData.DUMMY_DATA_ENABLED) {
+            return sendDummyMessage(userQuery, voiceCode)
+        }
+        
+        if (!isInternetAvailable()) {
+            throw Exception("No internet connection available")
         }
         
         try {
@@ -168,6 +174,68 @@ class AssistantRepository(
             throw e
         } finally {
             _isLoading.value = false
+        }
+    }
+    
+    /**
+     * Send dummy message for testing
+     */
+    private suspend fun sendDummyMessage(userQuery: String, voiceCode: String): MessageEntity {
+        try {
+            _isLoading.value = true
+            _error.value = null
+            
+            // Add user message immediately
+            val userMessage = MessageEntity(
+                conversationId = generateConversationId(),
+                content = userQuery,
+                role = MessageRole.USER
+            )
+            addMessage(userMessage)
+            
+            // Simulate network delay
+            kotlinx.coroutines.delay(1000)
+            
+            // Get dummy response
+            val dummyResponse = DummyData.getDummyAssistantResponse()
+            val assistantMessage = MessageEntity(
+                conversationId = dummyResponse.conversationId,
+                content = dummyResponse.assistantReply.content,
+                role = MessageRole.ASSISTANT
+            )
+            
+            // Add assistant message
+            addMessage(assistantMessage)
+            
+            // Check if response has images
+            if (dummyResponse.hasImages) {
+                fetchDummyImages(dummyResponse.conversationId)
+            }
+            
+            return assistantMessage
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error sending dummy message", e)
+            _error.value = e.message ?: "Failed to send dummy message"
+            throw e
+        } finally {
+            _isLoading.value = false
+        }
+    }
+    
+    /**
+     * Fetch dummy images for testing
+     */
+    private suspend fun fetchDummyImages(conversationId: String) {
+        try {
+            // Simulate network delay
+            kotlinx.coroutines.delay(500)
+            
+            val dummyImagesResponse = DummyData.getDummyImagesResponse()
+            // Update the assistant message with image paths
+            updateMessageWithImages(conversationId, dummyImagesResponse.imagePaths)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error fetching dummy images", e)
         }
     }
     
