@@ -1,8 +1,8 @@
 package com.example.dnm_beacon.localization
 
 import androidx.compose.runtime.Composable
-import com.example.dnm_beacon.state.rememberLanguageState
 import com.example.dnm_beacon.constants.LanguageConstants
+import com.example.dnm_beacon.state.rememberLanguageState
 
 object Strings {
 
@@ -256,7 +256,8 @@ object Strings {
             "fr" to "Affichage des informations du beacon",
             "de" to "Beacon-Informationen werden angezeigt",
             "es" to "Mostrando información del beacon",
-            "th" to "กำลังแสดงข้อมูลบีคอน"
+            "th" to "กำลังแสดงข้อมูลบีคอน",
+        ),
 
         // AI Assistant strings
         "suggestions" to mapOf(

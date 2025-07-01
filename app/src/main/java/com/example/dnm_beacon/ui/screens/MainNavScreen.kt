@@ -8,10 +8,31 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,6 +45,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.dnm_beacon.R
+import com.example.dnm_beacon.assistant.viewmodel.AssistantViewModel
 import com.example.dnm_beacon.beacon.DnmBeaconManager
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.services.MediaPlaylistService
@@ -39,7 +61,6 @@ import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.DevUtils
 import com.example.dnm_beacon.utils.Func
 import kotlinx.coroutines.launch
-import com.example.dnm_beacon.assistant.viewmodel.AssistantViewModel
 
 // Import the PeripheralDetailScreen that's defined in the same package
 // Since it's in the same package, it should be accessible
@@ -104,6 +125,8 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     DisposableEffect(Unit) { onDispose { playlistService.release() } }
 
     val currentItemAudio = playlistService.currentItem.collectAsState()
+
+    var topBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
 
     // Observe beacon data if beaconManager is provided
     beaconManager?.let { manager ->
@@ -171,7 +194,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 
             if (beacon != null && topBeacon?.id !== beacon.id) {
                 topBeacon = beacon
-                assistantViewModel.fetchSuggestionsForBeacon(topBeacon.id, topBeacon.macAddress)
+                assistantViewModel.fetchSuggestionsForBeacon(beacon.id, beacon.macAddress)
                 DevUtils.logI(
                         "MainNavScreen",
                         "Top beacon updated: ${beacon.intId} (${beacon.macAddress})"
@@ -311,13 +334,11 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                                 )
                             }
                         }
+
+                        // Send visited point to AI assistant when marker is clicked
+                        assistantViewModel.sendVisitedPoint(peripheral.id)
+                        Log.d("MainNavScreen", "Sent visited point to AI assistant from marker click: ${peripheral.id}")
                     }
-
-                    // Send visited point to AI assistant when marker is clicked
-                    assistantViewModel.sendVisitedPoint(peripheral.id)
-                    Log.d("MainNavScreen", "Sent visited point to AI assistant from marker click: ${peripheral.id}")
-
-                }
             )
         }
 
