@@ -26,9 +26,26 @@ object ApiConstants {
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJkZXBsb3ltZW50IjoicHJvZHVjdGlvbiJ9.RZuVoKD-baJvZSs8acBUZianxS2qPY0ea86tL5sq-zA"
     }
 
+    // Chatbot Base URL - you'll need to replace this with your actual chatbot URL
+    val CHATBOT_BASE_URL: String = if (AppConstants.isDev) {
+        "https://chatbot-dnmuseum.grayisland-0cfc502c.southeastasia.azurecontainerapps.io/" // Replace with actual staging URL
+    } else {
+        "https://chatbot-dnmuseum.grayisland-0cfc502c.southeastasia.azurecontainerapps.io/" // Replace with actual production URL
+    }
+
+    // Chatbot Access Token (replace with your actual token)
+    const val CHATBOT_ACCESS_TOKEN: String = "5364D0CE40E947B58B6348DC64BF9277"
+
     // API Endpoints
     object Endpoints {
         const val SYNC = "/api/sync/pull"
+        
+        // Assistant endpoints
+        const val GET_CLIENT_ID = "/api/getClientId/{accessToken}"
+        const val ASK = "/api/ask/{accessToken}"
+        const val GET_IMAGES = "/api/getImages/{accessToken}"
+        const val GET_SUGGESTIONS = "/api/getSuggestions/{accessToken}"
+        const val SEND_VISITED_POINT = "/api/peripherals/{macAddress}/suggestions"
     }
     
     // Request timeouts

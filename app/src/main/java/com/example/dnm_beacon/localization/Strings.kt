@@ -233,6 +233,19 @@ object Strings {
             "de" to "Wartend",
             "es" to "Esperando",
             "th" to "รอ"
+        ),
+        
+        // AI Assistant strings
+        "suggestions" to mapOf(
+            "vi" to "Gợi ý",
+            "en" to "Suggestions",
+            "ja" to "提案",
+            "ko" to "제안",
+            "zh" to "建议",
+            "fr" to "Suggestions",
+            "de" to "Vorschläge",
+            "es" to "Sugerencias",
+            "th" to "คำแนะนำ"
         )
     )
     

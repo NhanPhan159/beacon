@@ -40,6 +40,7 @@ import com.example.dnm_beacon.services.MediaPlaylistService
 import com.example.dnm_beacon.utils.DevUtils
 import kotlinx.coroutines.processNextEventInCurrentThread
 import kotlinx.coroutines.launch
+import com.example.dnm_beacon.assistant.viewmodel.AssistantViewModel
 
 val isSyncFile = true // Set to false to disable file syncing
 
@@ -73,6 +74,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val navController = rememberNavController()
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
+    val assistantViewModel = remember { AssistantViewModel(context) }
     val scope = rememberCoroutineScope()
     val langCode = rememberLanguageCode()
 
@@ -80,6 +82,9 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     var currentBeacons by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
     var rawBeaconResults by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
     var allLocalizedPeripherals by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
+    
+    // Track last visited beacon for AI assistant
+    var lastVisitedBeaconId by remember { mutableStateOf<String?>(null) }
 
     val navItems = listOf("home", "map", "guide")
 
@@ -111,10 +116,10 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     beaconManager?.let { manager ->
         LaunchedEffect(manager) {
             manager.beaconsLiveData.observeForever { beacons ->
-                Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
-                beacons.forEach { beacon ->
-                    Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
-                }
+                // Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
+                // beacons.forEach { beacon ->
+                //     Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+                // }
                 rawBeaconResults = beacons
             }
         }
@@ -149,7 +154,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                     if (matchingPeripheral != null) {
                         matchedLocalizations.add(matchingPeripheral)
                     } else {
-                        Log.d("MainNavScreen", "No matching peripheral found for beacon: ${beacon.macAddress}")
+                        // Log.d("MainNavScreen", "No matching peripheral found for beacon: ${beacon.macAddress}")
                     }
                 }
 
@@ -168,17 +173,26 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         if (currentBeacons.isNotEmpty()) {
             // Get the first beacon (highest RSSI) from raw results
             val topRssiBeacon = currentBeacons.firstOrNull()
+            Log.d("MainNavScreen", "Top RSSI Beacon: ${topRssiBeacon?.peripheralId}")
 
             if (topRssiBeacon != null) {
                 val beaconIdToSet = topRssiBeacon.peripheralId
 
                 DevUtils.logI("MainNavScreen", "Setting current beacon ID to: $beaconIdToSet")
                 mapViewModel.setCurrentBeaconId(beaconIdToSet)
+                
+                // Fetch suggestions for the nearest beacon
+                if (beaconIdToSet != lastVisitedBeaconId) {
+                    lastVisitedBeaconId = beaconIdToSet
+                    assistantViewModel.fetchSuggestionsForBeacon(beaconIdToSet, topRssiBeacon.macAddress)
+                    Log.d("MainNavScreen", "Fetching suggestions for beacon: $beaconIdToSet")
+                }
             }
         } else {
             // Clear current beacon if no beacons are found
             Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
             mapViewModel.setCurrentBeaconId(null)
+            assistantViewModel.clearCurrentBeacon()
         }
     }
 
@@ -248,6 +262,10 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                         )
                         playlistService.addToQueue(mediaItem)
                     }
+
+                    // Send visited point to AI assistant when marker is clicked
+                    assistantViewModel.sendVisitedPoint(peripheral.id)
+                    Log.d("MainNavScreen", "Sent visited point to AI assistant from marker click: ${peripheral.id}")
 
                 }
             )
@@ -354,7 +372,8 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                     .height(screenHeight * 1f)
             ) {
                 BottomSheetContent(
-                    onClose = { isSheetVisible = false }
+                    onClose = { isSheetVisible = false },
+                    assistantViewModel = assistantViewModel
                 )
             }
         }
