@@ -214,10 +214,10 @@ class AssistantRepository(
     }
     
     /**
-     * Get initial recommendations
+     * Get recommendations for a specific beacon
      */
     @RequiresApi(Build.VERSION_CODES.M)
-    suspend fun getInitialRecommendations(voiceCode: String): List<String> {
+    suspend fun getBeaconRecommendations(beaconId: String, beaconMacAddress: String, voiceCode: String): List<String> {
         if (!isInternetAvailable()) {
             return emptyList()
         }
@@ -228,20 +228,23 @@ class AssistantRepository(
                 accessToken = ApiConstants.CHATBOT_ACCESS_TOKEN,
                 accessTokenParam = ApiConstants.CHATBOT_ACCESS_TOKEN,
                 clientId = clientId,
-                beaconId = null,
-                beaconMacAddress = null,
+                beaconId = beaconId,
+                beaconMacAddress = beaconMacAddress,
                 languageCode = voiceCode
             )
             
             if (response.isSuccessful) {
-                val suggestionsResponse = response.body()
-                if (suggestionsResponse != null) {
-                    _recommendations.value = suggestionsResponse.suggestions
-                    return suggestionsResponse.suggestions
+                val suggestions = response.body()
+                if (suggestions != null) {
+                    _recommendations.value = suggestions
+                    Log.d(TAG, "Got ${suggestions.size} recommendations for beacon: $beaconId")
+                    return suggestions
                 }
+            } else {
+                Log.e(TAG, "API error getting suggestions: ${response.code()} - ${response.message()}")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error getting initial recommendations", e)
+            Log.e(TAG, "Error getting beacon recommendations", e)
         }
         
         return emptyList()
@@ -275,11 +278,11 @@ class AssistantRepository(
             )
             
             if (response.isSuccessful) {
-                val suggestionsResponse = response.body()
-                if (suggestionsResponse != null) {
-                    _recommendations.value = suggestionsResponse.suggestions
+                val suggestions = response.body()
+                if (suggestions != null) {
+                    _recommendations.value = suggestions
                     recommendationCache[cacheKey] = currentTime
-                    return suggestionsResponse.suggestions
+                    return suggestions
                 }
             }
         } catch (e: Exception) {
@@ -331,5 +334,12 @@ class AssistantRepository(
      */
     fun clearError() {
         _error.value = null
+    }
+    
+    /**
+     * Clear recommendations
+     */
+    fun clearRecommendations() {
+        _recommendations.value = emptyList()
     }
 } 

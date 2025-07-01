@@ -56,9 +56,15 @@ class AssistantViewModel(
 
     private val _currentClientId = MutableStateFlow("")
     val currentClientId: StateFlow<String> = _currentClientId.asStateFlow()
+    
+    private val _currentBeaconId = MutableStateFlow<String?>(null)
+    val currentBeaconId: StateFlow<String?> = _currentBeaconId.asStateFlow()
+    
+    private val _currentBeaconMacAddress = MutableStateFlow<String?>(null)
+    val currentBeaconMacAddress: StateFlow<String?> = _currentBeaconMacAddress.asStateFlow()
 
     /**
-     * Load initial recommendations (client ID is already initialized globally)
+     * Initialize assistant (client ID is already initialized globally)
      */
     fun initialize() {
         viewModelScope.launch {
@@ -67,11 +73,8 @@ class AssistantViewModel(
                 val clientId = repository.getClientId()
                 _currentClientId.value = clientId
                 
-                // Load initial recommendations
-                val voiceCode = LanguageState.getCurrentAccentCode()
-                repository.getInitialRecommendations(voiceCode)
-                
                 Log.d(TAG, "Assistant UI initialized with existing client ID: $clientId")
+                // Note: Suggestions will be fetched when beacon is detected
             } catch (e: Exception) {
                 Log.e(TAG, "Error initializing assistant UI", e)
             }
@@ -109,15 +112,47 @@ class AssistantViewModel(
     }
 
     /**
-     * Send visited point for contextual recommendations
+     * Fetch suggestions for a specific beacon
+     * Only fetches new suggestions if beacon has changed
+     */
+    fun fetchSuggestionsForBeacon(beaconId: String, beaconMacAddress: String) {
+        viewModelScope.launch {
+            try {
+                // Only fetch new suggestions if beacon has changed
+                if (_currentBeaconId.value != beaconId) {
+                    _currentBeaconId.value = beaconId
+                    
+                    val voiceCode = LanguageState.getCurrentAccentCode()
+                    repository.getBeaconRecommendations(beaconId, beaconMacAddress, voiceCode)
+                    
+                    Log.d(TAG, "Fetched suggestions for beacon (beacon changed): $beaconId")
+                } else {
+                    Log.d(TAG, "Beacon unchanged, keeping current suggestions: $beaconId")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error fetching suggestions for beacon", e)
+            }
+        }
+    }
+    
+    /**
+     * Send visited point for contextual recommendations (legacy method)
+     * Only fetches new suggestions if beacon has changed
      */
     fun sendVisitedPoint(macAddress: String) {
         viewModelScope.launch {
             try {
-                val voiceCode = LanguageState.getCurrentAccentCode()
-                repository.sendVisitedPoint(macAddress, voiceCode)
-                
-                Log.d(TAG, "Visited point sent: $macAddress")
+                // Only fetch new suggestions if beacon has changed
+                if (_currentBeaconId.value != macAddress) {
+                    _currentBeaconId.value = macAddress
+                    
+                    val voiceCode = LanguageState.getCurrentAccentCode()
+                    repository.sendVisitedPoint(macAddress, voiceCode)
+                    
+                    Log.d(TAG, "Visited point sent (beacon changed): $macAddress")
+                } else {
+                    Log.d(TAG, "Beacon unchanged, keeping current suggestions: $macAddress")
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Error sending visited point", e)
             }
@@ -125,20 +160,25 @@ class AssistantViewModel(
     }
 
     /**
-     * Refresh recommendations
+     * Refresh recommendations for current beacon
      */
-    fun refreshRecommendations() {
-        viewModelScope.launch {
-            try {
-                val voiceCode = LanguageState.getCurrentAccentCode()
-                repository.getInitialRecommendations(voiceCode)
-                
-                Log.d(TAG, "Recommendations refreshed")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error refreshing recommendations", e)
-            }
-        }
-    }
+    // fun refreshRecommendations() {
+    //     viewModelScope.launch {
+    //         try {
+    //             val currentBeacon = _currentBeaconId.value
+    //             val currentBeaconMacAddress = _currentBeaconMacAddress.value
+    //             if (currentBeacon != null && currentBeaconMacAddress != null) {
+    //                 val voiceCode = LanguageState.getCurrentAccentCode()
+    //                 repository.getBeaconRecommendations(currentBeacon, currentBeaconMacAddress, voiceCode)
+    //                 Log.d(TAG, "Recommendations refreshed for beacon: $currentBeacon")
+    //             } else {
+    //                 Log.d(TAG, "No current beacon, cannot refresh recommendations")
+    //             }
+    //         } catch (e: Exception) {
+    //             Log.e(TAG, "Error refreshing recommendations", e)
+    //         }
+    //     }
+    // }
 
     /**
      * Clear all messages
@@ -166,6 +206,31 @@ class AssistantViewModel(
      */
     fun isVietnameseSelected(): Boolean {
         return LanguageState.isVietnameseSelected()
+    }
+    
+    /**
+     * Get current beacon ID
+     */
+    fun getCurrentBeaconId(): String? {
+        return _currentBeaconId.value
+    }
+    
+    /**
+     * Get current beacon MAC address
+     */
+    fun getCurrentBeaconMacAddress(): String? {
+        return _currentBeaconMacAddress.value
+    }
+    
+    /**
+     * Clear current beacon (useful when no beacons are detected)
+     */
+    fun clearCurrentBeacon() {
+        _currentBeaconId.value = null
+        _currentBeaconMacAddress.value = null
+        // Also clear recommendations when no beacon is detected
+        repository.clearRecommendations()
+        Log.d(TAG, "Current beacon and recommendations cleared")
     }
     
     /**

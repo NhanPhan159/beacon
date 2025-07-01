@@ -173,6 +173,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
         if (currentBeacons.isNotEmpty()) {
             // Get the first beacon (highest RSSI) from raw results
             val topRssiBeacon = currentBeacons.firstOrNull()
+            Log.d("MainNavScreen", "Top RSSI Beacon: ${topRssiBeacon?.peripheralId}")
 
             if (topRssiBeacon != null) {
                 val beaconIdToSet = topRssiBeacon.peripheralId
@@ -180,17 +181,18 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                 DevUtils.logI("MainNavScreen", "Setting current beacon ID to: $beaconIdToSet")
                 mapViewModel.setCurrentBeaconId(beaconIdToSet)
                 
-                // Send visited point to AI assistant for contextual recommendations
+                // Fetch suggestions for the nearest beacon
                 if (beaconIdToSet != lastVisitedBeaconId) {
                     lastVisitedBeaconId = beaconIdToSet
-                    assistantViewModel.sendVisitedPoint(beaconIdToSet)
-                    Log.d("MainNavScreen", "Sent visited point to AI assistant: $beaconIdToSet")
+                    assistantViewModel.fetchSuggestionsForBeacon(beaconIdToSet, topRssiBeacon.macAddress)
+                    Log.d("MainNavScreen", "Fetching suggestions for beacon: $beaconIdToSet")
                 }
             }
         } else {
             // Clear current beacon if no beacons are found
             Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
             mapViewModel.setCurrentBeaconId(null)
+            assistantViewModel.clearCurrentBeacon()
         }
     }
 

@@ -33,7 +33,7 @@ interface AssistantApi {
         @Query("beacon_id") beaconId: String?,
         @Query("beacon_mac_address") beaconMacAddress: String?,
         @Query("language_code") languageCode: String
-    ): Response<SuggestionsResponse>
+    ): Response<List<String>>
     
     @GET("api/peripherals/{macAddress}/suggestions")
     suspend fun sendVisitedPoint(
@@ -41,5 +41,5 @@ interface AssistantApi {
         @Header("access-token") accessToken: String,
         @Query("lang") languageCode: String,
         @Query("suggestion_count") suggestionCount: Int = 5
-    ): Response<SuggestionsResponse>
+    ): Response<List<String>>
 } 

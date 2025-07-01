@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dnm_beacon.R
@@ -42,37 +43,34 @@ fun BottomSheetContent(
     assistantViewModel: AssistantViewModel? = null
 ) {
     val context = LocalContext.current
-    
+
     // Initialize assistant view model if not provided
     val viewModel = assistantViewModel ?: remember { AssistantViewModel(context) }
-    
+
     // Collect state from view model
     val messages by viewModel.messages.collectAsState()
     val recommendations by viewModel.recommendations.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isGettingResponse by viewModel.isGettingResponse.collectAsState()
     val error by viewModel.error.collectAsState()
-    
+
     var messageText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
-    
+
     // Initialize assistant UI on first composition
     // Note: Client ID is already initialized globally in MainActivity
+    // Suggestions are fetched when beacon is detected in MainNavScreen
     LaunchedEffect(Unit) {
         viewModel.initialize()
     }
-    
+
     // Scroll to top when new message is added
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(0)
         }
     }
-    
 
-    
-
-    
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -80,51 +78,56 @@ fun BottomSheetContent(
     ) {
         // Header
         ChatHeader(onClose = onClose)
-        
+
         Divider(color = Color.Gray.copy(alpha = 0.2f))
-        
-        // Show recommendations if no messages
+
+        // Chat messages area or empty state
         if (messages.isEmpty() && !isLoading) {
-            RecommendationChips(
-                recommendations = recommendations,
-                onRecommendationClick = { recommendation ->
-                    viewModel.sendRecommendation(recommendation)
-                },
-                isLoading = isLoading
-            )
-        }
-        
-        // Chat messages area
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            reverseLayout = true
-        ) {
-            items(messages) { message ->
-                AssistantMessageItem(message = message)
+            // Empty state - show suggestions as squares or blank if no suggestions
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (recommendations.isNotEmpty()) {
+                    Column(
+                    ) {
+                        Spacer(modifier = Modifier.height(40.dp))
+                        RecommendationChips(
+                            recommendations = recommendations,
+                            onRecommendationClick = { recommendation ->
+                                viewModel.sendRecommendation(recommendation)
+                            },
+                            isLoading = false,
+                            style = RecommendationStyle.SQUARES,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                // If no recommendations, show blank (empty Box)
+            }
+        } else {
+            // Messages exist - show regular chat
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                contentPadding = PaddingValues(vertical = 16.dp),
+                reverseLayout = true
+            ) {
+                items(messages) { message ->
+                    AssistantMessageItem(message = message)
+                }
+            }
+
+            // Show loading indicator at the bottom if getting response
+            if (isGettingResponse) {
+                LoadingMessage()
             }
         }
-        
-        // Show loading indicator at the bottom if getting response
-        if (isGettingResponse) {
-            LoadingMessage()
-        }
-        
-        // Show recommendations after messages if available
-        if (messages.isNotEmpty() && recommendations.isNotEmpty()) {
-            RecommendationChips(
-                recommendations = recommendations,
-                onRecommendationClick = { recommendation ->
-                    viewModel.sendRecommendation(recommendation)
-                },
-                isLoading = false
-            )
-        }
-        
+
         // Error message
         error?.let { errorMessage ->
             ErrorMessage(
@@ -132,7 +135,21 @@ fun BottomSheetContent(
                 onDismiss = { viewModel.clearError() }
             )
         }
-        
+
+        // Show suggestions above input field when there are messages AND recommendations available
+        if (messages.isNotEmpty() && recommendations.isNotEmpty() && !isLoading) {
+            RecommendationChips(
+                recommendations = recommendations,
+                onRecommendationClick = { recommendation ->
+                    viewModel.sendRecommendation(recommendation)
+                },
+                isLoading = false,
+                style = RecommendationStyle.BUBBLES
+            )
+        } else {
+            Spacer(Modifier.height(16.dp))
+        }
+
         // Message input area
         ChatInputField(
             message = messageText,
@@ -145,7 +162,7 @@ fun BottomSheetContent(
                 }
             },
             isEnabled = !isGettingResponse,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(end = 16.dp, start = 16.dp, top = 0.dp, bottom = 16.dp)
         )
     }
 }
@@ -172,9 +189,9 @@ private fun ChatHeader(
                 modifier = Modifier.size(20.dp)
             )
         }
-        
+
         Spacer(modifier = Modifier.width(12.dp))
-        
+
         // Bot avatar
         Image(
             painter = painterResource(id = R.drawable.chatbot_icon),
@@ -183,9 +200,9 @@ private fun ChatHeader(
                 .size(40.dp)
                 .clip(CircleShape)
         )
-        
+
         Spacer(modifier = Modifier.width(12.dp))
-        
+
         // Bot info
         Column {
             Text(
@@ -228,7 +245,7 @@ private fun LoadingMessage() {
                 .clip(CircleShape)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        
+
         Surface(
             shape = RoundedCornerShape(
                 topStart = 4.dp,
@@ -279,7 +296,7 @@ private fun ErrorMessage(
                 color = Color(0xFFD32F2F),
                 modifier = Modifier.weight(1f)
             )
-            
+
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.size(24.dp)
