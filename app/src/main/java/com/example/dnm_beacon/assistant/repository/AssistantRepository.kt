@@ -1,7 +1,6 @@
 package com.example.dnm_beacon.assistant.repository
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -22,12 +21,10 @@ class AssistantRepository(
 ) {
     companion object {
         private const val TAG = "AssistantRepository"
-        private const val PREFS_NAME = "assistant_prefs"
-        private const val KEY_CLIENT_ID = "client_id"
         private const val RECOMMENDATION_DEBOUNCE_DELAY = 5000L // 5 seconds
     }
 
-    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
     
     // State management
     private val _messages = MutableStateFlow<List<MessageEntity>>(emptyList())
@@ -59,53 +56,11 @@ class AssistantRepository(
     }
     
     /**
-     * Get stored client ID or initialize new one
+     * Get client ID from global manager
      */
     @RequiresApi(Build.VERSION_CODES.M)
     suspend fun getClientId(): String {
-        var clientId = prefs.getString(KEY_CLIENT_ID, null)
-        
-        if (clientId == null) {
-            clientId = initializeClientId()
-        }
-        
-        return clientId
-    }
-    
-    /**
-     * Initialize new client ID from server
-     */
-    @RequiresApi(Build.VERSION_CODES.M)
-    private suspend fun initializeClientId(): String {
-        if (!isInternetAvailable()) {
-            throw Exception("No internet connection available")
-        }
-        
-        try {
-            _isLoading.value = true
-            _error.value = null
-            
-            val response = api.getClientId(ApiConstants.CHATBOT_ACCESS_TOKEN)
-            
-            if (response.isSuccessful) {
-                val clientIdResponse = response.body()
-                if (clientIdResponse != null) {
-                    // Store client ID
-                    prefs.edit().putString(KEY_CLIENT_ID, clientIdResponse.clientId).apply()
-                    Log.d(TAG, "Client ID initialized: ${clientIdResponse.clientId}")
-                    return clientIdResponse.clientId
-                }
-            }
-            
-            throw Exception("Failed to get client ID: ${response.code()}")
-            
-        } catch (e: Exception) {
-            Log.e(TAG, "Error initializing client ID", e)
-            _error.value = e.message ?: "Failed to initialize client ID"
-            throw e
-        } finally {
-            _isLoading.value = false
-        }
+        return ClientIdManager.getClientId()
     }
     
     /**

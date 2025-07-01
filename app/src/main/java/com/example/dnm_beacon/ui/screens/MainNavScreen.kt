@@ -116,10 +116,10 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     beaconManager?.let { manager ->
         LaunchedEffect(manager) {
             manager.beaconsLiveData.observeForever { beacons ->
-                Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
-                beacons.forEach { beacon ->
-                    Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
-                }
+                // Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
+                // beacons.forEach { beacon ->
+                //     Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+                // }
                 rawBeaconResults = beacons
             }
         }
@@ -154,7 +154,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                     if (matchingPeripheral != null) {
                         matchedLocalizations.add(matchingPeripheral)
                     } else {
-                        Log.d("MainNavScreen", "No matching peripheral found for beacon: ${beacon.macAddress}")
+                        // Log.d("MainNavScreen", "No matching peripheral found for beacon: ${beacon.macAddress}")
                     }
                 }
 

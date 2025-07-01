@@ -55,7 +55,6 @@ class DnmBeaconManager(
     }
 
     private fun handleBeaconDiscovery(beacons: Collection<Beacon>) {
-        Log.d("DnmBeaconManager", "Discovered ${beacons.size} beacons")
         if (beacons.isEmpty()) return
 
 //        Log.d("DnmBeaconManager", "Discovered ${beacons.size} beacons")
@@ -87,16 +86,16 @@ class DnmBeaconManager(
         }
 
         handler.postDelayed(updateRunnable!!, config.updateInterval)
-        Log.d("DnmBeaconManager", "Scheduled beacon update in ${config.updateInterval}ms")
+        // Log.d("DnmBeaconManager", "Scheduled beacon update in ${config.updateInterval}ms")
     }
 
     private fun updateBeaconResults() {
         val allBeacons = rssiProcessor.getAllBeacons()
-        Log.d("DnmBeaconManager", "Updating beacon results: ${allBeacons.size} processed beacons")
+        // Log.d("DnmBeaconManager", "Updating beacon results: ${allBeacons.size} processed beacons")
 
         val results = allBeacons.map { beaconData ->
             val distance = calculateDistance(beaconData.filteredRssi, config.defaultTxPower)
-            Log.d("DnmBeaconManager", "Beacon ${beaconData.id}: RSSI=${beaconData.filteredRssi}, Distance=${distance}m")
+            // Log.d("DnmBeaconManager", "Beacon ${beaconData.id}: RSSI=${beaconData.filteredRssi}, Distance=${distance}m")
 
             BeaconResult.fromBeaconData(
                 beaconData = beaconData,
@@ -109,13 +108,13 @@ class DnmBeaconManager(
         // Sort beacons by RSSI (highest first) before posting to LiveData
         val sortedResults = results.sortedByDescending { it.rssi }
 
-        Log.d("DnmBeaconManager", "Sorted beacons by RSSI:")
-        sortedResults.forEachIndexed { index, beacon ->
-            Log.d("DnmBeaconManager", "${index + 1}. ID=${beacon.id}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
-        }
+        // Log.d("DnmBeaconManager", "Sorted beacons by RSSI:")
+        // sortedResults.forEachIndexed { index, beacon ->
+        //     Log.d("DnmBeaconManager", "${index + 1}. ID=${beacon.id}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+        // }
 
         // Update LiveData with sorted results
-        Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to LiveData")
+        // Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to LiveData")
         beaconsLiveData.postValue(sortedResults)
     }
 

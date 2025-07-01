@@ -16,6 +16,14 @@ import androidx.lifecycle.Observer
 import com.example.dnm_beacon.beacon.DnmBeaconManager
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.ui.screens.MainNavScreen
+import com.example.dnm_beacon.assistant.repository.ClientIdManager
+import com.example.dnm_beacon.assistant.api.AssistantApi
+import com.example.dnm_beacon.config.ApiConstants
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
 
@@ -51,10 +59,13 @@ class MainActivity : ComponentActivity() {
 
         // Initialize simple beacon manager
         beaconManager = DnmBeaconManager(this)
+        
+        // Initialize Client ID for AI Assistant once when app starts
+        initializeAssistantClientId()
 
         // Observe beaconsLiveData and log changes
         beaconManager.beaconsLiveData.observe(this, Observer { beacons ->
-            Log.d("MainActivity", "Beacons updated: ${beacons.size} beacons found")
+            // Log.d("MainActivity", "Beacons updated: ${beacons.size} beacons found")
 //            beacons.forEach { beacon ->
 //                Log.d("MainActivity", "Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m, MAC=${beacon.macAddress}")
 //            }
@@ -63,7 +74,7 @@ class MainActivity : ComponentActivity() {
             currentBeacons = beacons
 
             // Log state change
-            Log.i("MainActivity", "Beacon state updated: ${currentBeacons.size} beacons in state")
+            // Log.i("MainActivity", "Beacon state updated: ${currentBeacons.size} beacons in state")
         })
 
         setContent {
@@ -111,6 +122,35 @@ class MainActivity : ComponentActivity() {
         Log.d("MainActivity", "Starting beacon scanning...")
         // Simple continuous scanning - no callbacks needed
         beaconManager.startScanning()
+    }
+    
+    private fun initializeAssistantClientId() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                // Setup networking for assistant API
+                val okHttpClient = OkHttpClient.Builder()
+                    .addInterceptor(HttpLoggingInterceptor().apply {
+                        level = HttpLoggingInterceptor.Level.BODY
+                    })
+                    .connectTimeout(ApiConstants.CONNECTION_TIMEOUT, TimeUnit.SECONDS)
+                    .readTimeout(ApiConstants.READ_TIMEOUT, TimeUnit.SECONDS)
+                    .writeTimeout(ApiConstants.WRITE_TIMEOUT, TimeUnit.SECONDS)
+                    .build()
+
+                val api = Retrofit.Builder()
+                    .baseUrl(ApiConstants.CHATBOT_BASE_URL)
+                    .client(okHttpClient)
+                    .addConverterFactory(GsonConverterFactory.create())
+                    .build()
+                    .create(AssistantApi::class.java)
+
+                // Initialize client ID once when app starts
+                ClientIdManager.initializeClientId(this, api)
+                Log.d("MainActivity", "Assistant client ID initialization started")
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Error initializing assistant client ID", e)
+            }
+        }
     }
 
     override fun onDestroy() {

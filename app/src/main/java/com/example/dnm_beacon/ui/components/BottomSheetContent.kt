@@ -56,7 +56,8 @@ fun BottomSheetContent(
     var messageText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     
-    // Initialize assistant on first composition
+    // Initialize assistant UI on first composition
+    // Note: Client ID is already initialized globally in MainActivity
     LaunchedEffect(Unit) {
         viewModel.initialize()
     }

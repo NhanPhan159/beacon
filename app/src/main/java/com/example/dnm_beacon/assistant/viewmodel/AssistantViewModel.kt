@@ -58,11 +58,12 @@ class AssistantViewModel(
     val currentClientId: StateFlow<String> = _currentClientId.asStateFlow()
 
     /**
-     * Initialize the assistant
+     * Load initial recommendations (client ID is already initialized globally)
      */
     fun initialize() {
         viewModelScope.launch {
             try {
+                // Get the already initialized client ID from global manager
                 val clientId = repository.getClientId()
                 _currentClientId.value = clientId
                 
@@ -70,9 +71,9 @@ class AssistantViewModel(
                 val voiceCode = LanguageState.getCurrentAccentCode()
                 repository.getInitialRecommendations(voiceCode)
                 
-                Log.d(TAG, "Assistant initialized with client ID: $clientId")
+                Log.d(TAG, "Assistant UI initialized with existing client ID: $clientId")
             } catch (e: Exception) {
-                Log.e(TAG, "Error initializing assistant", e)
+                Log.e(TAG, "Error initializing assistant UI", e)
             }
         }
     }
