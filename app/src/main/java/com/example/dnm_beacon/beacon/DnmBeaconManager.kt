@@ -10,17 +10,23 @@ import androidx.lifecycle.MutableLiveData
 import com.example.dnm_beacon.beacon.config.ScanConfig
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.beacon.processor.RssiProcessor
-import org.altbeacon.beacon.*
+import com.example.dnm_beacon.constants.AppConstants
+import org.altbeacon.beacon.Beacon
+import org.altbeacon.beacon.BeaconConsumer
+import org.altbeacon.beacon.BeaconManager
+import org.altbeacon.beacon.BeaconParser
+import org.altbeacon.beacon.Region
 import kotlin.math.pow
 
 class DnmBeaconManager(
-    private val context: Context,
-    private val config: ScanConfig = ScanConfig.default()
+        private val context: Context,
+        private val config: ScanConfig = ScanConfig.default()
 ) : BeaconConsumer {
 
     private var beaconManager: BeaconManager = BeaconManager.getInstanceForApplication(context)
     private val rssiProcessor = RssiProcessor(config)
     private val handler = Handler(Looper.getMainLooper())
+    private val beaconSimulator = DnmBeaconSimulator()
 
     // Public LiveData for UI
     val beaconsLiveData = MutableLiveData<List<BeaconResult>>()
@@ -31,6 +37,11 @@ class DnmBeaconManager(
         Log.d("DnmBeaconManager", "Initializing DnmBeaconManager")
         setupBeaconParsers()
         beaconManager.bind(this)
+
+        // Set up beacon simulator for testing (especially useful in emulator)
+        if(AppConstants.isDev) {
+            BeaconManager.setBeaconSimulator(beaconSimulator)
+        }
     }
 
     private fun setupBeaconParsers() {
@@ -48,9 +59,7 @@ class DnmBeaconManager(
         beaconManager.startMonitoring(region)
         beaconManager.startRangingBeacons(region)
 
-        beaconManager.addRangeNotifier { beacons, _ ->
-            handleBeaconDiscovery(beacons)
-        }
+        beaconManager.addRangeNotifier { beacons, _ -> handleBeaconDiscovery(beacons) }
         Log.d("DnmBeaconManager", "Started monitoring and ranging beacons")
     }
 
@@ -60,9 +69,9 @@ class DnmBeaconManager(
         beacons.forEach { beacon ->
             // Process RSSI with smoothing - that's it!
             rssiProcessor.processRssi(
-                beaconId = beacon.bluetoothAddress,
-                rawRssi = beacon.rssi,
-                beaconName = beacon.bluetoothName
+                    beaconId = beacon.bluetoothAddress,
+                    rawRssi = beacon.rssi,
+                    beaconName = beacon.bluetoothName
             )
         }
 
@@ -71,8 +80,8 @@ class DnmBeaconManager(
     }
 
     private fun scheduleUpdate() {
-        if( updateRunnable != null) {
-            return;
+        if (updateRunnable != null) {
+            return
         }
 
         updateRunnable = Runnable {
@@ -86,30 +95,35 @@ class DnmBeaconManager(
 
     private fun updateBeaconResults() {
         val allBeacons = rssiProcessor.getAllBeacons()
-        // Log.d("DnmBeaconManager", "Updating beacon results: ${allBeacons.size} processed beacons")
+        // Log.d("DnmBeaconManager", "Updating beacon results: ${allBeacons.size} processed
+        // beacons")
 
-        val results = allBeacons.map { beaconData ->
-            val distance = calculateDistance(beaconData.filteredRssi, config.defaultTxPower)
-            // Log.d("DnmBeaconManager", "Beacon ${beaconData.id}: RSSI=${beaconData.filteredRssi}, Distance=${distance}m")
+        val results =
+                allBeacons.map { beaconData ->
+                    val distance = calculateDistance(beaconData.filteredRssi, config.defaultTxPower)
+                    // Log.d("DnmBeaconManager", "Beacon ${beaconData.id}:
+                    // RSSI=${beaconData.filteredRssi}, Distance=${distance}m")
 
-            BeaconResult.fromBeaconData(
-                beaconData = beaconData,
-                macAddress = beaconData.id,
-                distance = distance,
-                txPower = config.defaultTxPower
-            )
-        }
+                    BeaconResult.fromBeaconData(
+                            beaconData = beaconData,
+                            macAddress = beaconData.id,
+                            distance = distance,
+                            txPower = config.defaultTxPower
+                    )
+                }
 
         // Sort beacons by RSSI (highest first) before posting to LiveData
         val sortedResults = results.sortedByDescending { it.rssi }
 
         // Log.d("DnmBeaconManager", "Sorted beacons by RSSI:")
         // sortedResults.forEachIndexed { index, beacon ->
-        //     Log.d("DnmBeaconManager", "${index + 1}. ID=${beacon.id}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
+        //     Log.d("DnmBeaconManager", "${index + 1}. ID=${beacon.id}, RSSI=${beacon.rssi},
+        // Distance=${beacon.distance}m")
         // }
 
         // Update LiveData with sorted results
-        // Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to LiveData")
+        // Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to
+        // LiveData")
         beaconsLiveData.postValue(sortedResults)
     }
 
@@ -160,4 +174,7 @@ class DnmBeaconManager(
         stopScanning()
         updateRunnable?.let { handler.removeCallbacks(it) }
     }
+
+    /** Get access to the beacon simulator for testing and configuration */
+    fun getBeaconSimulator(): DnmBeaconSimulator = beaconSimulator
 }
