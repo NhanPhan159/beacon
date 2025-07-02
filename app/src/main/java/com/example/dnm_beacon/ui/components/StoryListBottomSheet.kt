@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.components
 
+import MetricsUtil
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -48,6 +49,7 @@ import com.example.dnm_beacon.ui.components.bottomsheet.PlaylistItemView
 import com.example.dnm_beacon.ui.components.bottomsheet.StoryListItem
 import com.example.dnm_beacon.ui.components.bottomsheet.StoryListItemSkeleton
 import com.example.dnm_beacon.ui.map.Floor
+import com.example.dnm_beacon.utils.Func
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -266,7 +268,7 @@ fun StoryListBottomSheet(
                         BottomSheetContent.DETAIL -> ""
                     },
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = MetricsUtil.convertPixelsToDp(14f,null).sp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentWidth(Alignment.CenterHorizontally)
@@ -300,7 +302,7 @@ fun StoryListBottomSheet(
 
                                 StoryListItem(
                                     title = localizedItem.name,
-                                    duration = "${localizedItem.descriptionAudioDuration ?: "60"}s",
+                                    duration = Func.formatDuration(localizedItem.descriptionAudioDuration ?: 60, langCode),
                                     sectionName = localizedItem.sectionName,
                                     imageUrl = imageUrl,
                                     isSelected = index == 0, // First item selected

@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.components.bottomsheet
 
+import MetricsUtil
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -93,7 +94,7 @@ fun StoryListItem(
                         contentDescription = null,
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .size(64.dp),
+                            .size(MetricsUtil.convertPixelsToDp(64f, null).dp),
                         contentScale = ContentScale.Crop
                     )
                 } else {
@@ -111,7 +112,7 @@ fun StoryListItem(
                             Text(
                                 text = "$number.",
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
+                                fontSize = MetricsUtil.convertPixelsToDp(14f, null).sp,
                                 color = Color(0xFF222222)
                             )
                             Spacer(Modifier.width(4.dp))
@@ -119,7 +120,7 @@ fun StoryListItem(
                         Text(
                             text = title,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
+                            fontSize = MetricsUtil.convertPixelsToDp(14f, null).sp,
                             color = Color(0xFF222222)
                         )
                     }
