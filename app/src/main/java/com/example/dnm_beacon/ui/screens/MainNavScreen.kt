@@ -60,6 +60,7 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.DevUtils
 import com.example.dnm_beacon.utils.Func
+import com.example.dnm_beacon.session.SessionManager
 import kotlinx.coroutines.launch
 
 // Import the PeripheralDetailScreen that's defined in the same package
@@ -108,6 +109,11 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
     val assistantViewModel = remember { AssistantViewModel(context) }
+    
+    // Set context for session logging in MapViewModel
+    LaunchedEffect(Unit) {
+        mapViewModel.setContext(context)
+    }
     val scope = rememberCoroutineScope()
     val langCode = rememberLanguageCode()
 
@@ -195,6 +201,10 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             if (beacon != null && topBeacon?.id !== beacon.id) {
                 topBeacon = beacon
                 assistantViewModel.fetchSuggestionsForBeacon(beacon.id, beacon.macAddress)
+                
+                // Log peripheral visit for session logging
+                SessionManager.logPeripheralVisit(context, beacon.macAddress)
+                
                 DevUtils.logI(
                         "MainNavScreen",
                         "Top beacon updated: ${beacon.intId} (${beacon.macAddress})"
@@ -288,6 +298,9 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                     onMarkerClick = { peripheral ->
                         println("Marker clicked: ${peripheral.intId}")
 
+                        // Log peripheral selection for session logging
+                        mapViewModel.logPeripheralSelection(peripheral.id)
+
                         // In DISCOVERY mode, immediately set beacon and play audio
                         if (mapViewModel.appMode.value == AppMode.DISCOVERY) {
                             mapViewModel.setCurrentBeaconId(peripheral.id)
@@ -366,6 +379,9 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                         onShowSync = { showSyncScreen = true },
                         playlistService = playlistService,
                         onNavigateToPeripheralDetail = { peripheral ->
+                            // Log peripheral selection for session logging
+                            mapViewModel.logPeripheralSelection(peripheral.peripheralId)
+                            
                             // Store only the peripheral ID instead of the entire object
                             navController.currentBackStackEntry?.savedStateHandle?.set(
                                     "peripheralId",
@@ -401,6 +417,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                             languageCode = languageCode,
                             syncViewModel = syncViewModel,
                             playlistService = playlistService,
+                            mapViewModel = mapViewModel,
                             onNavigateBack = { navController.popBackStack() },
                             onMenuClick = {
                                 navController.popBackStack()

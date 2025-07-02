@@ -19,6 +19,7 @@ import com.example.dnm_beacon.beacon.DnmBeaconManager
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.config.ApiConstants
 import com.example.dnm_beacon.ui.screens.MainNavScreen
+import com.example.dnm_beacon.session.SessionManager
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -61,6 +62,9 @@ class MainActivity : ComponentActivity() {
 
         // Initialize Client ID for AI Assistant once when app starts
         initializeAssistantClientId()
+        
+        // Initialize Session Manager for session logging
+        SessionManager.initialize(this)
 
         // Observe beaconsLiveData and log changes
         beaconManager.beaconsLiveData.observe(
