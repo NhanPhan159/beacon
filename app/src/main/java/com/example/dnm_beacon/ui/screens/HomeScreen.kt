@@ -29,6 +29,7 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.components.SecretTapHeader
 import com.example.dnm_beacon.ui.components.SecretSyncModal
 import com.example.dnm_beacon.sync.SyncViewModel
+import com.example.dnm_beacon.session.SessionViewModel
 import com.example.dnm_beacon.localization.stringResource
 import com.example.dnm_beacon.constants.LanguageConstants
 import com.example.dnm_beacon.state.LanguageState
@@ -36,6 +37,7 @@ import com.example.dnm_beacon.state.rememberLanguageCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import com.example.dnm_beacon.sync.database.Section
 
 // Data class to combine section info with localized data
@@ -58,11 +60,15 @@ fun HomeScreen(
     onShowSync: () -> Unit = {},
     onShowData: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var isSecretModalVisible by remember { mutableStateOf(false) }
     var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
     var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     val langCode = rememberLanguageCode()
+    
+    // Create SessionViewModel for session logging
+    val sessionViewModel = remember { SessionViewModel(context) }
 
     LaunchedEffect(syncViewModel, langCode) {
         isLoading = true
@@ -309,7 +315,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     localizedSections.forEach { localizedSection ->
-                        LocalizedSectionCard(localizedSection = localizedSection)
+                        LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
                     }
                 }
             }
@@ -321,6 +327,7 @@ fun HomeScreen(
         SecretSyncModal(
             isVisible = isSecretModalVisible,
             syncViewModel = syncViewModel,
+            sessionViewModel = sessionViewModel,
             onDismiss = {
                 isSecretModalVisible = false
             },
@@ -407,11 +414,18 @@ private fun VietnameseVariantSelector() {
 }
 
 @Composable
-private fun LocalizedSectionCard(localizedSection: LocalizedSectionData) {
+private fun LocalizedSectionCard(
+    localizedSection: LocalizedSectionData,
+    mapViewModel: MapViewModel
+) {
     Card(
         Modifier
             .fillMaxWidth()
-            .height(120.dp),
+            .height(120.dp)
+            .clickable {
+                // Log section selection for session logging
+                mapViewModel.logSectionSelection(localizedSection.id)
+            },
         shape = RoundedCornerShape(16.dp)
     ) {
         Box(Modifier.fillMaxSize()) {

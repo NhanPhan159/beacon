@@ -2,6 +2,7 @@ package com.example.dnm_beacon.ui.screens.s
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,6 +74,7 @@ fun PeripheralDetailScreen(
         languageCode: String,
         syncViewModel: SyncViewModel,
         playlistService: MediaPlaylistService,
+        mapViewModel: com.example.dnm_beacon.ui.viewmodel.MapViewModel,
         onNavigateBack: () -> Unit,
         onMenuClick: () -> Unit
 ) {
@@ -170,9 +172,10 @@ fun PeripheralDetailScreen(
                         peripheral = peripheral!!,
                         artifacts = artifacts,
                         playlistService = playlistService,
+                        mapViewModel = mapViewModel,
                         currentItem = currentItem,
-                        currentPosition = currentPosition,
-                        totalDuration = totalDuration,
+                        currentPosition = currentPosition.toLong(),
+                        totalDuration = totalDuration.toLong(),
                         isServicePlaying = isServicePlaying,
                         isCurrentlyPlaying = isCurrentlyPlaying,
                         scrollState = scrollState,
@@ -194,9 +197,10 @@ private fun PeripheralDetailContent(
         peripheral: PeripheralLocalization,
         artifacts: List<ArtifactLocalization>,
         playlistService: MediaPlaylistService,
+        mapViewModel: com.example.dnm_beacon.ui.viewmodel.MapViewModel,
         currentItem: com.example.dnm_beacon.services.MediaItem?,
-        currentPosition: Int,
-        totalDuration: Int,
+        currentPosition: Long,
+        totalDuration: Long,
         isServicePlaying: Boolean,
         isCurrentlyPlaying: Boolean,
         scrollState: ScrollState,
@@ -314,9 +318,9 @@ private fun PeripheralDetailContent(
                 ) {
                     // Time display
                     val formattedCurrentTime =
-                            if (isCurrentlyPlaying) formatTime(currentPosition) else "0:00"
+                            if (isCurrentlyPlaying) formatTime(currentPosition.toInt()) else "0:00"
                     val formattedTotalTime =
-                            if (isCurrentlyPlaying) formatTime(totalDuration)
+                            if (isCurrentlyPlaying) formatTime(totalDuration.toInt())
                             else {
                                 peripheral.descriptionAudioDuration?.let {
                                     "${it / 60}:${(it % 60).toString().padStart(2, '0')}"
@@ -399,7 +403,11 @@ private fun PeripheralDetailContent(
                         items(artifacts) { artifact ->
                             Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.clickable {
+                                        // Log artifact selection for session logging
+                                        mapViewModel.logArtifactSelection(artifact.id)
+                                    }
                             ) {
                                 // Artifact image container
                                 Box(
@@ -593,9 +601,10 @@ fun PeripheralDetailScreenPreview() {
             PeripheralDetailContent(
                     peripheral = mockPeripheral,
                     playlistService = mockPlaylistService,
+                    mapViewModel = com.example.dnm_beacon.ui.viewmodel.MapViewModel(),
                     currentItem = currentItem,
-                    currentPosition = currentPosition,
-                    totalDuration = totalDuration,
+                    currentPosition = currentPosition.toLong(),
+                    totalDuration = totalDuration.toLong(),
                     isServicePlaying = isServicePlaying,
                     isCurrentlyPlaying = false,
                     scrollState = rememberScrollState(),

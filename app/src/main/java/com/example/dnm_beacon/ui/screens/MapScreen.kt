@@ -164,6 +164,8 @@ fun MapScreen(
                             onClick = {
                                 if (currentAppMode == AppMode.AUTO) {
                                     mapViewModel.setAppMode(AppMode.DISCOVERY)
+                                } else {
+                                    mapViewModel.setAppMode(AppMode.AUTO)
                                 }
                             }
                     ) {

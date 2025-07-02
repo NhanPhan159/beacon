@@ -188,6 +188,16 @@ data class AppConfig(
         @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
 
+// Device configuration for session logging (persistent across rentals)
+@Entity(tableName = "device_config")
+data class DeviceConfig(
+        @PrimaryKey val id: Int = 1,
+        @ColumnInfo(name = "device_id") val deviceId: String,
+        @ColumnInfo(name = "device_name") val deviceName: String,
+        @ColumnInfo(name = "setup_date") val setupDate: Long = System.currentTimeMillis(),
+        @ColumnInfo(name = "setup_by") val setupBy: String = "Museum Staff"
+)
+
 // DAOs
 @Dao
 interface PeripheralDao {
@@ -400,6 +410,22 @@ interface AppConfigDao {
     @Query("DELETE FROM app_config WHERE key = :key") suspend fun deleteConfig(key: String)
 }
 
+// Device configuration DAO for session logging
+@Dao
+interface DeviceConfigDao {
+    @Query("SELECT * FROM device_config WHERE id = 1")
+    suspend fun getDeviceConfig(): DeviceConfig?
+
+    @Query("SELECT device_id FROM device_config WHERE id = 1")
+    suspend fun getDeviceId(): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setDeviceConfig(config: DeviceConfig)
+
+    @Query("DELETE FROM device_config")
+    suspend fun clearDeviceConfig()
+}
+
 // Database
 @Database(
         entities =
@@ -411,9 +437,9 @@ interface AppConfigDao {
                         Section::class,
                         SectionLocalization::class,
                         Route::class,
-                        AppConfig::class],
-        version = 8, // BUMPED VERSION for ArtifactLocalization fields (added thumbnail_src,
-        // img_src_list)
+                        AppConfig::class,
+                        DeviceConfig::class],
+        version = 9, // BUMPED VERSION for DeviceConfig entity (session logging)
         exportSchema = false
 )
 abstract class SyncDatabase : RoomDatabase() {
@@ -425,6 +451,7 @@ abstract class SyncDatabase : RoomDatabase() {
     abstract fun sectionLocalizationDao(): SectionLocalizationDao
     abstract fun routeDao(): RouteDao
     abstract fun appConfigDao(): AppConfigDao
+    abstract fun deviceConfigDao(): DeviceConfigDao
 
     companion object {
         const val LAST_PULLED_AT_KEY = "last_pulled_at"
