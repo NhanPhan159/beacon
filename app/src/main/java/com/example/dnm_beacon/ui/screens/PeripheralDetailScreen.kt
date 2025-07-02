@@ -273,8 +273,8 @@ private fun PeripheralDetailContent(
                         model =
                                 ImageRequest.Builder(context)
                                         .data(
-                                                if (peripheral.thumbnailSrc.isNotBlank())
-                                                        peripheral.thumbnailSrc
+                                                if (peripheral.imgSrcList.isNotBlank())
+                                                        peripheral.imgSrcList
                                                 else null
                                         )
                                         .crossfade(true)
@@ -412,12 +412,12 @@ private fun PeripheralDetailContent(
                                                         .clip(CircleShape),
                                         contentAlignment = Alignment.Center
                                 ) {
-                                    if (artifact.thumbnailSrc.isNotBlank()) {
+                                    if (artifact.imgSrcList.isNotBlank()) {
                                         // Display artifact image
                                         AsyncImage(
                                                 model =
                                                         ImageRequest.Builder(context)
-                                                                .data(artifact.thumbnailSrc)
+                                                                .data(artifact.imgSrcList)
                                                                 .crossfade(true)
                                                                 .build(),
                                                 contentDescription = artifact.title,

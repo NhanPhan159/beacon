@@ -83,8 +83,8 @@ fun BeaconDetailFloatingCard(
                         model =
                                 ImageRequest.Builder(context)
                                         .data(
-                                                if (beaconData.thumbnailSrc.isNotBlank())
-                                                        beaconData.thumbnailSrc
+                                                if (beaconData.imgSrcList.isNotBlank())
+                                                        beaconData.imgSrcList
                                                 else null
                                         )
                                         .crossfade(true)
