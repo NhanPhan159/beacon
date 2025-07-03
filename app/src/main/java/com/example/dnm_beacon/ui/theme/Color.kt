@@ -73,6 +73,10 @@ val Info50 = Color(0xFFF0F9FF)
 val Info500 = Color(0xFF3B82F6)
 val Info600 = Color(0xFF2563EB)
 
+
+// Black
+val Black100 = Color(0xFF4C4A4A)
+
 // ======================
 // Legacy Colors for Backward Compatibility
 // ======================

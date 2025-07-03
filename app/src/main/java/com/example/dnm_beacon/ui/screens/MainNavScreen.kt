@@ -54,7 +54,6 @@ import com.example.dnm_beacon.sync.database.PeripheralLocalization
 import com.example.dnm_beacon.ui.components.BottomNavBar
 import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
-import com.example.dnm_beacon.ui.screens.s.PeripheralDetailScreen
 import com.example.dnm_beacon.ui.theme.SlateBlue100
 import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel

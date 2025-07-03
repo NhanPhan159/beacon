@@ -119,6 +119,13 @@ object Func {
             result.joinToString(separator)
         }
     }
+
+    fun formatTime(milliseconds: Int): String {
+        val seconds = milliseconds / 1000
+        val minutes = seconds / 60
+        val remainingSeconds = seconds % 60
+        return "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+    }
 }
 
 inline val Int.dp: Dp

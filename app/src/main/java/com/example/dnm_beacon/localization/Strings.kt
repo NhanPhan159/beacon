@@ -270,7 +270,30 @@ object Strings {
             "de" to "Vorschläge",
             "es" to "Sugerencias",
             "th" to "คำแนะนำ"
-        )
+        ),
+        "representative_artifacts" to mapOf(
+            "vi" to "Hiện vật tiêu biểu",
+            "en" to "Representative Artifacts",
+            "ja" to "代表的な遺物",
+            "ko" to "대표 유물",
+            "zh" to "代表性文物",
+            "fr" to "Artéfacts représentatifs",
+            "de" to "Vertretende Artefakte",
+            "es" to "Artefactos representativos",
+            "th" to "วัตถุโบราณตัวแทน"
+        ),
+
+        "details" to mapOf(
+            "vi" to "Chi tiết",
+            "en" to "Details",
+            "ja" to "詳細",
+            "ko" to "세부사항",
+            "zh" to "详情",
+            "fr" to "Détails",
+            "de" to "Einzelheiten",
+            "es" to "Detalles",
+            "th" to "รายละเอียด"
+        ),
     )
 
     fun get(key: String, languageCode: String): String {
