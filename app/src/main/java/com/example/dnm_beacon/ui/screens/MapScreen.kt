@@ -69,342 +69,425 @@ fun MapScreen(
         playlistService: MediaPlaylistService,
         onNavigateToPeripheralDetail: (PeripheralLocalization) -> Unit = {}
 ) {
-    val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp
+        val configuration = LocalConfiguration.current
+        val screenHeight = configuration.screenHeightDp
 
-    var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
-    var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
-    val currentFloor by mapViewModel.currentFloor
-    val currentAppMode by mapViewModel.appMode
-    val langCode = rememberLanguageCode()
+        var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
+        var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
+        val currentFloor by mapViewModel.currentFloor
+        val currentAppMode by mapViewModel.appMode
+        val langCode = rememberLanguageCode()
 
-    val currentBeaconId by remember { derivedStateOf { mapViewModel.currentBeaconId.value } }
+        val currentBeaconId by remember { derivedStateOf { mapViewModel.currentBeaconId.value } }
 
-    // State to store current beacon based on mapViewModel.currentBeaconId
-    var currentBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
-    var focusBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+        // State to store current beacon based on mapViewModel.currentBeaconId
+        var currentBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+        var focusBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
 
-    LaunchedEffect(Unit) { mapViewModel.setMapMode(MapMode.NORMAL) }
+        LaunchedEffect(Unit) { mapViewModel.setMapMode(MapMode.NORMAL) }
 
-    LaunchedEffect(currentBeaconId, langCode) {
-        currentBeaconId?.let { beaconId ->
-            currentBeacon =
-                    try {
-                        syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
-                    } catch (e: Exception) {
-                        null
-                    }
-        }
-    }
-
-    LaunchedEffect(currentBeacon) {
-        currentBeacon?.let { beacon ->
-            contentType = BottomSheetContent.DETAIL
-            focusBeacon = beacon
-        }
-    }
-
-    // Function to cycle through snap points
-    fun cycleSnapPoint() {
-        currentSnapPoint =
-                when (currentSnapPoint) {
-                    BottomSheetSnapPoint.EXPANDED -> BottomSheetSnapPoint.MINIMIZED
-                    BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.MINIMIZED
-                    BottomSheetSnapPoint.MINIMIZED -> BottomSheetSnapPoint.MEDIUM
+        LaunchedEffect(currentBeaconId, langCode) {
+                currentBeaconId?.let { beaconId ->
+                        currentBeacon =
+                                try {
+                                        syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
+                                } catch (e: Exception) {
+                                        null
+                                }
                 }
-    }
+        }
 
-    // Function to toggle between story list and playlist
-    fun toggleToPlaylist() {
-        contentType = BottomSheetContent.PLAYLIST
-        currentSnapPoint = BottomSheetSnapPoint.MEDIUM
-    }
+        LaunchedEffect(currentBeacon) {
+                currentBeacon?.let { beacon ->
+                        contentType = BottomSheetContent.DETAIL
+                        focusBeacon = beacon
+                }
+        }
 
-    // Function to toggle back to story list (for menu button)
-    fun toggleToStoryList() {
-        contentType = BottomSheetContent.STORY_LIST
-        currentSnapPoint = BottomSheetSnapPoint.MEDIUM
-        // Keep current snap point
-    }
+        // Function to cycle through snap points
+        fun cycleSnapPoint() {
+                currentSnapPoint =
+                        when (currentSnapPoint) {
+                                BottomSheetSnapPoint.EXPANDED -> BottomSheetSnapPoint.MINIMIZED
+                                BottomSheetSnapPoint.MEDIUM -> BottomSheetSnapPoint.MINIMIZED
+                                BottomSheetSnapPoint.MINIMIZED -> BottomSheetSnapPoint.MEDIUM
+                        }
+        }
 
-    Box(Modifier.fillMaxSize()) {
-        // Top controls
-        Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp, start = 16.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Left menu button
-            Surface(
-                    color = Color(0xFFFFA726),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Primary500),
-                    modifier = Modifier.size(40.dp)
-            ) {
-                IconButton(
-                        onClick = {
-                            if (contentType != BottomSheetContent.STORY_LIST) {
-                                toggleToStoryList()
-                            } else {
-                                cycleSnapPoint()
-                            }
-                        },
-                        modifier =
-                                Modifier.background(
-                                        color =
-                                                if (contentType == BottomSheetContent.STORY_LIST)
-                                                        Primary500
-                                                else Color.White,
-                                )
+        // Function to toggle between story list and playlist
+        fun toggleToPlaylist() {
+                contentType = BottomSheetContent.PLAYLIST
+                currentSnapPoint = BottomSheetSnapPoint.MEDIUM
+        }
+
+        // Function to toggle back to story list (for menu button)
+        fun toggleToStoryList() {
+                contentType = BottomSheetContent.STORY_LIST
+                currentSnapPoint = BottomSheetSnapPoint.MEDIUM
+                // Keep current snap point
+        }
+
+        Box(Modifier.fillMaxSize()) {
+                // Top controls
+                Row(
+                        Modifier.fillMaxWidth().padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                            //                            Icons.Default.Menu,
-                            painter = painterResource(R.drawable.list),
-                            contentDescription =
-                                    if (contentType == BottomSheetContent.STORY_LIST)
-                                            stringResource("cycle_sheet_size")
-                                    else stringResource("back_to_story_list"),
-                            tint =
-                                    if (contentType == BottomSheetContent.STORY_LIST) Color.White
-                                    else Primary500,
-                            modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            // Center animated toggle switch between auto and explore modes
-            val toggleAnimation by
-                    animateFloatAsState(
-                            targetValue = if (currentAppMode == AppMode.AUTO) 0f else 1f,
-                            animationSpec = tween(durationMillis = 300),
-                            label = "toggle_animation"
-                    )
-
-            Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Primary500),
-                    color = Color.White,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.height(40.dp).width(160.dp)
-            ) {
-                Box(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-                    // Background sliding indicator
-                    Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Primary500,
-                            modifier =
-                                    Modifier.height(32.dp)
-                                            .width(76.dp)
-                                            .offset(x = (toggleAnimation * 76).dp)
-                    ) {}
-
-                    // Toggle content
-                    Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                                modifier =
-                                        Modifier.weight(1f).height(32.dp).clickable {
-                                            if (currentAppMode != AppMode.AUTO) {
-                                                mapViewModel.setAppMode(AppMode.AUTO)
-                                            }
-                                        },
-                                contentAlignment = Alignment.Center
+                        // Left menu button
+                        Surface(
+                                color = Color(0xFFFFA726),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Primary500),
+                                modifier = Modifier.size(40.dp)
                         ) {
-                            if (currentAppMode == AppMode.AUTO) {
-                                Text(
-                                        text = stringResource("auto_mode_short"),
-                                        color =
-                                                if (currentAppMode == AppMode.AUTO) Color.White
-                                                else Primary500,
-                                        style = MaterialTheme.typography.labelSmall
-                                        //                                    fontWeight =
-                                        // FontWeight.Medium,
-                                        //                                    fontSize = 12.sp
+                                IconButton(
+                                        onClick = {
+                                                if (contentType != BottomSheetContent.STORY_LIST) {
+                                                        toggleToStoryList()
+                                                } else {
+                                                        cycleSnapPoint()
+                                                }
+                                        },
+                                        modifier =
+                                                Modifier.background(
+                                                        color =
+                                                                if (contentType ==
+                                                                                BottomSheetContent
+                                                                                        .STORY_LIST
+                                                                )
+                                                                        Primary500
+                                                                else Color.White,
+                                                )
+                                ) {
+                                        Icon(
+                                                //                            Icons.Default.Menu,
+                                                painter = painterResource(R.drawable.list),
+                                                contentDescription =
+                                                        if (contentType ==
+                                                                        BottomSheetContent
+                                                                                .STORY_LIST
+                                                        )
+                                                                stringResource("cycle_sheet_size")
+                                                        else stringResource("back_to_story_list"),
+                                                tint =
+                                                        if (contentType ==
+                                                                        BottomSheetContent
+                                                                                .STORY_LIST
+                                                        )
+                                                                Color.White
+                                                        else Primary500,
+                                                modifier = Modifier.size(24.dp)
                                         )
-                            } else {
-                                Icon(
-                                        //                                    Icons.Default.Search,
-                                        painter = painterResource(R.drawable.headphone),
-                                        contentDescription =
-                                                stringResource("switch_to_explore_mode"),
-                                        modifier = Modifier.size(24.dp),
-                                        tint = null
-                                )
-                            }
+                                }
                         }
 
-                        Box(
-                                modifier =
-                                        Modifier.weight(1f).height(32.dp).clickable {
-                                            if (currentAppMode != AppMode.DISCOVERY) {
-                                                mapViewModel.setAppMode(AppMode.DISCOVERY)
-                                            }
-                                        },
-                                contentAlignment = Alignment.Center
-                        ) {
-                            if (currentAppMode == AppMode.DISCOVERY) {
-                                Text(
-                                        text = stringResource("explore_mode_short"),
-                                        color =
-                                                if (currentAppMode == AppMode.DISCOVERY) Color.White
-                                                else Primary500,
-                                        style = MaterialTheme.typography.labelSmall
-                                        //                                    fontWeight =
-                                        // FontWeight.Medium,
-                                        //                                    fontSize = 12.sp
-                                        )
-                            } else {
+                        Spacer(Modifier.weight(1f))
 
-                                Icon(
-                                        //                                    Icons.Default.Search,
-                                        painter = painterResource(R.drawable.discover_icon),
-                                        contentDescription =
-                                                stringResource("switch_to_explore_mode"),
-                                        modifier = Modifier.size(24.dp),
-                                        tint = null
+                        // Center animated toggle switch between auto and explore modes
+                        val toggleAnimation by
+                                animateFloatAsState(
+                                        targetValue =
+                                                if (currentAppMode == AppMode.AUTO) 0f else 1f,
+                                        animationSpec = tween(durationMillis = 300),
+                                        label = "toggle_animation"
                                 )
-                            }
+
+                        Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Primary500),
+                                color = Color.White,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.height(40.dp).width(160.dp)
+                        ) {
+                                Box(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                                        // Background sliding indicator
+                                        Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Primary500,
+                                                modifier =
+                                                        Modifier.height(32.dp)
+                                                                .width(76.dp)
+                                                                .offset(
+                                                                        x =
+                                                                                (toggleAnimation *
+                                                                                                76)
+                                                                                        .dp
+                                                                )
+                                        ) {}
+
+                                        // Toggle content
+                                        Row(
+                                                modifier = Modifier.fillMaxSize(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                                Box(
+                                                        modifier =
+                                                                Modifier.weight(1f)
+                                                                        .height(32.dp)
+                                                                        .clickable {
+                                                                                if (currentAppMode !=
+                                                                                                AppMode.AUTO
+                                                                                ) {
+                                                                                        mapViewModel
+                                                                                                .setAppMode(
+                                                                                                        AppMode.AUTO
+                                                                                                )
+                                                                                }
+                                                                        },
+                                                        contentAlignment = Alignment.Center
+                                                ) {
+                                                        if (currentAppMode == AppMode.AUTO) {
+                                                                Text(
+                                                                        text =
+                                                                                stringResource(
+                                                                                        "auto_mode_short"
+                                                                                ),
+                                                                        color =
+                                                                                if (currentAppMode ==
+                                                                                                AppMode.AUTO
+                                                                                )
+                                                                                        Color.White
+                                                                                else Primary500,
+                                                                        style =
+                                                                                MaterialTheme
+                                                                                        .typography
+                                                                                        .labelSmall
+                                                                        //
+                                                                        //          fontWeight =
+                                                                        // FontWeight.Medium,
+                                                                        //
+                                                                        //          fontSize = 12.sp
+                                                                        )
+                                                        } else {
+                                                                Icon(
+                                                                        //
+                                                                        //
+                                                                        // Icons.Default.Search,
+                                                                        painter =
+                                                                                painterResource(
+                                                                                        R.drawable
+                                                                                                .headphone
+                                                                                ),
+                                                                        contentDescription =
+                                                                                stringResource(
+                                                                                        "switch_to_explore_mode"
+                                                                                ),
+                                                                        modifier =
+                                                                                Modifier.size(
+                                                                                        24.dp
+                                                                                ),
+                                                                        tint = null
+                                                                )
+                                                        }
+                                                }
+
+                                                Box(
+                                                        modifier =
+                                                                Modifier.weight(1f)
+                                                                        .height(32.dp)
+                                                                        .clickable {
+                                                                                if (currentAppMode !=
+                                                                                                AppMode.DISCOVERY
+                                                                                ) {
+                                                                                        mapViewModel
+                                                                                                .setAppMode(
+                                                                                                        AppMode.DISCOVERY
+                                                                                                )
+                                                                                }
+                                                                        },
+                                                        contentAlignment = Alignment.Center
+                                                ) {
+                                                        if (currentAppMode == AppMode.DISCOVERY) {
+                                                                Text(
+                                                                        text =
+                                                                                stringResource(
+                                                                                        "explore_mode_short"
+                                                                                ),
+                                                                        color =
+                                                                                if (currentAppMode ==
+                                                                                                AppMode.DISCOVERY
+                                                                                )
+                                                                                        Color.White
+                                                                                else Primary500,
+                                                                        style =
+                                                                                MaterialTheme
+                                                                                        .typography
+                                                                                        .labelSmall
+                                                                        //
+                                                                        //          fontWeight =
+                                                                        // FontWeight.Medium,
+                                                                        //
+                                                                        //          fontSize = 12.sp
+                                                                        )
+                                                        } else {
+
+                                                                Icon(
+                                                                        //
+                                                                        //
+                                                                        // Icons.Default.Search,
+                                                                        painter =
+                                                                                painterResource(
+                                                                                        R.drawable
+                                                                                                .discover_icon
+                                                                                ),
+                                                                        contentDescription =
+                                                                                stringResource(
+                                                                                        "switch_to_explore_mode"
+                                                                                ),
+                                                                        modifier =
+                                                                                Modifier.size(
+                                                                                        24.dp
+                                                                                ),
+                                                                        tint = null
+                                                                )
+                                                        }
+                                                }
+                                        }
+                                }
                         }
-                    }
+
+                        Spacer(Modifier.weight(1f))
+
+                        // Right star button
+                        Surface() {
+                                //                Box(contentAlignment = Alignment.Center) {
+                                //                    Text("★", color = Color.White, fontSize =
+                                // 24.sp)
+                                //                }
+                                LanguageSelector(showArrow = false)
+                        }
                 }
-            }
 
-            Spacer(Modifier.weight(1f))
-
-            // Right star button
-            Surface() {
-                //                Box(contentAlignment = Alignment.Center) {
-                //                    Text("★", color = Color.White, fontSize = 24.sp)
-                //                }
-                LanguageSelector(showArrow = false)
-            }
-        }
-
-        // Floating action buttons
-        Column(
-                Modifier.align(Alignment.CenterEnd)
-                        .padding(end = 16.dp, bottom = (screenHeight * 0.3).dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                    shape = CircleShape,
-                    color = Color.White,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(44.dp)
-            ) {
-                Button(
-                        onClick = { mapViewModel.switchToNextFloor() },
-                        colors =
-                                ButtonDefaults.buttonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = Color(0xFFFFA726)
-                                ),
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.fillMaxSize()
+                // Floating action buttons
+                Column(
+                        Modifier.align(Alignment.CenterEnd)
+                                .padding(end = 16.dp, bottom = (screenHeight * 0.3).dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val floorName =
-                            when (currentFloor.level) {
-                                1 -> "G"
-                                else -> "L${currentFloor.level - 1}"
-                            }
+                        Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(44.dp)
+                        ) {
+                                Button(
+                                        onClick = { mapViewModel.switchToNextFloor() },
+                                        colors =
+                                                ButtonDefaults.buttonColors(
+                                                        containerColor = Color.Transparent,
+                                                        contentColor = Color(0xFFFFA726)
+                                                ),
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.fillMaxSize()
+                                ) {
+                                        val floorName =
+                                                when (currentFloor.level) {
+                                                        1 -> "G"
+                                                        else -> "L${currentFloor.level - 1}"
+                                                }
 
-                    Text(
-                            floorName,
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-            Surface(
-                    shape = CircleShape,
-                    color = Color.White,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(44.dp)
-            ) {
-                IconButton(onClick = { toggleToPlaylist() }) {
-                    Icon(
-                            painter = painterResource(R.drawable.playlist_item),
-                            contentDescription = "Switch to Playlist",
-                            tint = Primary500,
-                            modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-            Surface(
-                    shape = CircleShape,
-                    color = Color.White,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(44.dp)
-            ) {
-                IconButton(onClick = { toggleToPlaylist() }) {
-                    Icon(
-                            painter = painterResource(R.drawable.map_location),
-                            contentDescription = "Map Location",
-                            tint = Primary500,
-                            modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-        }
-
-        // Conditionally show bottom sheet or floating beacon detail card
-        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-            if (contentType == BottomSheetContent.DETAIL) {
-                // Show floating beacon detail card at bottom when content type is DETAIL
-                BeaconDetailFloatingCard(
-                        beacon = focusBeacon,
-                        playlistService = playlistService,
-                        modifier =
-                                Modifier.align(Alignment.BottomCenter)
-                                        .padding(
-                                                bottom = 104.dp
-                                        ), // 88dp for floating nav (64dp height + 24dp padding) +
-                        // 24dp extra space
-                        onDismiss = {
-                            // Reset content type when dismissed
-                            contentType = BottomSheetContent.STORY_LIST
-                        },
-                        onNavigateToPeripheralDetail = onNavigateToPeripheralDetail
-                )
-            } else {
-                // Show bottom sheet for story list/playlist
-                StoryListBottomSheet(
-                        mapViewModel = mapViewModel,
-                        syncViewModel = syncViewModel,
-                        currentSnapPoint = currentSnapPoint,
-                        contentType = contentType,
-                        currentFloor = currentFloor,
-                        playlistService = playlistService,
-                        onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
-                        onContentTypeChange = { newContentType -> contentType = newContentType },
-                        onFocusBeaconChange = {
-                            focusBeacon = it
+                                        Text(
+                                                floorName,
+                                                style = MaterialTheme.typography.headlineLarge,
+                                                fontWeight = FontWeight.ExtraBold
+                                        )
+                                }
                         }
-                )
-            }
+                        Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(44.dp)
+                        ) {
+                                IconButton(onClick = { toggleToPlaylist() }) {
+                                        Icon(
+                                                painter = painterResource(R.drawable.playlist_item),
+                                                contentDescription = "Switch to Playlist",
+                                                tint = Primary500,
+                                                modifier = Modifier.size(24.dp)
+                                        )
+                                }
+                        }
+                        Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(44.dp)
+                        ) {
+                                IconButton(onClick = { toggleToPlaylist() }) {
+                                        Icon(
+                                                painter = painterResource(R.drawable.map_location),
+                                                contentDescription = "Map Location",
+                                                tint = Primary500,
+                                                modifier = Modifier.size(28.dp)
+                                        )
+                                }
+                        }
+                }
+
+                // Conditionally show bottom sheet or floating beacon detail card
+                Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                        if (contentType == BottomSheetContent.DETAIL) {
+                                // Show floating beacon detail card at bottom when content type is
+                                // DETAIL
+                                BeaconDetailFloatingCard(
+                                        beacon = focusBeacon,
+                                        playlistService = playlistService,
+                                        modifier =
+                                                Modifier.align(Alignment.BottomCenter)
+                                                        .padding(
+                                                                bottom = 104.dp
+                                                        ), // 88dp for floating nav (64dp height +
+                                        // 24dp padding) +
+                                        // 24dp extra space
+                                        appMode = currentAppMode,
+                                        onDismiss = {
+                                                // Reset content type when dismissed
+                                                contentType = BottomSheetContent.STORY_LIST
+                                        },
+                                        onNavigateToPeripheralDetail = onNavigateToPeripheralDetail,
+                                        onAppModeChange = { appMode ->
+                                                mapViewModel.setAppMode(appMode)
+                                        }
+                                )
+                        } else {
+                                // Show bottom sheet for story list/playlist
+                                StoryListBottomSheet(
+                                        mapViewModel = mapViewModel,
+                                        syncViewModel = syncViewModel,
+                                        currentSnapPoint = currentSnapPoint,
+                                        contentType = contentType,
+                                        currentFloor = currentFloor,
+                                        playlistService = playlistService,
+                                        onSnapPointChange = { newSnapPoint ->
+                                                currentSnapPoint = newSnapPoint
+                                        },
+                                        onContentTypeChange = { newContentType ->
+                                                contentType = newContentType
+                                        },
+                                        onFocusBeaconChange = { focusBeacon = it }
+                                )
+                        }
+                }
         }
-    }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun MapScreenPreview() {
-    val context = LocalContext.current
+        val context = LocalContext.current
 
-    // Create instances with proper constructors for preview
-    val mockMapViewModel = remember { MapViewModel() }
-    val mockSyncViewModel = remember { SyncViewModel(context, isSyncFile = false) }
-    val mockPlaylistService = remember { MediaPlaylistService(context) }
+        // Create instances with proper constructors for preview
+        val mockMapViewModel = remember { MapViewModel() }
+        val mockSyncViewModel = remember { SyncViewModel(context, isSyncFile = false) }
+        val mockPlaylistService = remember { MediaPlaylistService(context) }
 
-    MapScreen(
-            mapViewModel = mockMapViewModel,
-            syncViewModel = mockSyncViewModel,
-            onShowSync = {},
-            playlistService = mockPlaylistService,
-            onNavigateToPeripheralDetail = {}
-    )
+        MapScreen(
+                mapViewModel = mockMapViewModel,
+                syncViewModel = mockSyncViewModel,
+                onShowSync = {},
+                playlistService = mockPlaylistService,
+                onNavigateToPeripheralDetail = {}
+        )
 }
