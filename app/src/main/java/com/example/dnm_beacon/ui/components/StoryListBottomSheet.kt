@@ -57,13 +57,13 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoryListBottomSheet(
-    syncViewModel: SyncViewModel,
-    currentSnapPoint: BottomSheetSnapPoint,
-    onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
-    contentType: BottomSheetContent = BottomSheetContent.STORY_LIST,
-    onContentTypeChange: (BottomSheetContent) -> Unit = {},
-    currentFloor: Floor,
-    playlistService: MediaPlaylistService
+        syncViewModel: SyncViewModel,
+        currentSnapPoint: BottomSheetSnapPoint,
+        onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
+        contentType: BottomSheetContent = BottomSheetContent.STORY_LIST,
+        onContentTypeChange: (BottomSheetContent) -> Unit = {},
+        currentFloor: Floor,
+        playlistService: MediaPlaylistService
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -72,16 +72,16 @@ fun StoryListBottomSheet(
 
     // Pre-calculate snap heights to avoid repeated calculations
     val snapHeights =
-        remember(screenHeight) {
-            mapOf(
-                BottomSheetSnapPoint.MINIMIZED to
-                        screenHeight * BottomSheetSnapPoint.MINIMIZED.percentage,
-                BottomSheetSnapPoint.MEDIUM to
-                        screenHeight * BottomSheetSnapPoint.MEDIUM.percentage,
-                BottomSheetSnapPoint.EXPANDED to
-                        screenHeight * BottomSheetSnapPoint.EXPANDED.percentage
-            )
-        }
+            remember(screenHeight) {
+                mapOf(
+                        BottomSheetSnapPoint.MINIMIZED to
+                                screenHeight * BottomSheetSnapPoint.MINIMIZED.percentage,
+                        BottomSheetSnapPoint.MEDIUM to
+                                screenHeight * BottomSheetSnapPoint.MEDIUM.percentage,
+                        BottomSheetSnapPoint.EXPANDED to
+                                screenHeight * BottomSheetSnapPoint.EXPANDED.percentage
+                )
+            }
 
     // Track dragging state and absolute height during drag
     var isDragging by remember { mutableStateOf(false) }
@@ -99,39 +99,40 @@ fun StoryListBottomSheet(
 
     // Use animation only when not dragging
     val animatedHeight by
-    animateDpAsState(
-        targetValue = currentHeight,
-        animationSpec = if (isDragging) tween(0) else tween(300),
-        label = "sheet_height"
-    )
+            animateDpAsState(
+                    targetValue = currentHeight,
+                    animationSpec = if (isDragging) tween(0) else tween(300),
+                    label = "sheet_height"
+            )
 
     // Optimized snap point calculation - find truly closest point
     val findClosestSnapPoint =
-        remember(density) {
-            { height: Dp ->
-                val heightPx = with(density) { height.toPx() }
-                val minHeightPx =
-                    with(density) { snapHeights[BottomSheetSnapPoint.MINIMIZED]!!.toPx() }
-                val mediumHeightPx =
-                    with(density) { snapHeights[BottomSheetSnapPoint.MEDIUM]!!.toPx() }
-                val expandedHeightPx =
-                    with(density) { snapHeights[BottomSheetSnapPoint.EXPANDED]!!.toPx() }
+            remember(density) {
+                { height: Dp ->
+                    val heightPx = with(density) { height.toPx() }
+                    val minHeightPx =
+                            with(density) { snapHeights[BottomSheetSnapPoint.MINIMIZED]!!.toPx() }
+                    val mediumHeightPx =
+                            with(density) { snapHeights[BottomSheetSnapPoint.MEDIUM]!!.toPx() }
+                    val expandedHeightPx =
+                            with(density) { snapHeights[BottomSheetSnapPoint.EXPANDED]!!.toPx() }
 
-                val minDistance = kotlin.math.abs(heightPx - minHeightPx)
-                val mediumDistance = kotlin.math.abs(heightPx - mediumHeightPx)
-                val expandedDistance = kotlin.math.abs(heightPx - expandedHeightPx)
+                    val minDistance = kotlin.math.abs(heightPx - minHeightPx)
+                    val mediumDistance = kotlin.math.abs(heightPx - mediumHeightPx)
+                    val expandedDistance = kotlin.math.abs(heightPx - expandedHeightPx)
 
-                when {
-                    minDistance <= mediumDistance && minDistance <= expandedDistance ->
-                        BottomSheetSnapPoint.MINIMIZED
-
-                    mediumDistance <= expandedDistance -> BottomSheetSnapPoint.MEDIUM
-                    else -> BottomSheetSnapPoint.EXPANDED
+                    when {
+                        minDistance <= mediumDistance && minDistance <= expandedDistance ->
+                                BottomSheetSnapPoint.MINIMIZED
+                        mediumDistance <= expandedDistance -> BottomSheetSnapPoint.MEDIUM
+                        else -> BottomSheetSnapPoint.EXPANDED
+                    }
                 }
             }
-        }
 
-    var localizedStoryItems by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
+    var localizedStoryItems by remember {
+        mutableStateOf<List<PeripheralLocalization>>(emptyList())
+    }
     var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(syncViewModel, currentFloor, langCode) {
@@ -140,11 +141,14 @@ fun StoryListBottomSheet(
 
         isLoading = true
         try {
-            val localizedPeripherals = withContext(Dispatchers.IO) {
-                syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode)
-            }
+            val localizedPeripherals =
+                    withContext(Dispatchers.IO) {
+                        syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode)
+                    }
             localizedStoryItems = localizedPeripherals
-            println("StoryListBottomSheet: Loaded ${localizedPeripherals.size} items for language $langCode")
+            println(
+                    "StoryListBottomSheet: Loaded ${localizedPeripherals.size} items for language $langCode"
+            )
         } catch (e: Exception) {
             // Handle error gracefully
             println("StoryListBottomSheet: Error loading localized peripherals: ${e.message}")
@@ -169,205 +173,227 @@ fun StoryListBottomSheet(
     val totalDuration by playlistService.totalDuration.collectAsState()
     val progress by playlistService.progress.collectAsState()
     val isServicePlaying by playlistService.isPlayingFlow.collectAsState()
+    val playbackSpeed by playlistService.playbackSpeed.collectAsState()
 
-    val playlistItems = remember(
-        queue,
-        currentItem,
-        currentPosition,
-        totalDuration,
-        progress,
-        isServicePlaying,
-        statusPlaying,
-        statusWaiting
-    ) {
-        queue.mapIndexed { idx, item ->
-            val isCurrentlyPlaying = currentItem?.id == item.id &&
-                    currentItem?.url == item.url &&
-                    isServicePlaying
-            PlaylistItem(
-                title = item.name,
-                status = if (isCurrentlyPlaying) statusPlaying else statusWaiting,
-                duration = if (isCurrentlyPlaying) {
-                    val seconds = currentPosition / 1000
-                    val minutes = seconds / 60
-                    val remainingSeconds = seconds % 60
-                    "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
-                } else "0:00",
-                totalDuration = if (isCurrentlyPlaying) {
-                    val seconds = totalDuration / 1000
-                    val minutes = seconds / 60
-                    val remainingSeconds = seconds % 60
-                    "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
-                } else {
-                    item.duration?.let {
-                        "${it / 60}:${(it % 60).toString().padStart(2, '0')}"
-                    } ?: ""
-                },
-                progress = if (isCurrentlyPlaying) progress else 0.0f,
-                isPlaying = isCurrentlyPlaying,
-                imageUrl = null
-            )
-        }
-    }
+    val playlistItems =
+            remember(
+                    queue,
+                    currentItem,
+                    currentPosition,
+                    totalDuration,
+                    progress,
+                    isServicePlaying,
+                    playbackSpeed,
+                    statusPlaying,
+                    statusWaiting
+            ) {
+                queue.mapIndexed { idx, item ->
+                    val isCurrentlyPlaying =
+                            currentItem?.id == item.id &&
+                                    currentItem?.url == item.url &&
+                                    isServicePlaying
+                    val displaySpeed =
+                        if (playbackSpeed == 1.0f) "1x"
+                        else if (playbackSpeed == 1.5f) "1.5x"
+                        else if (playbackSpeed == 2.0f) "2x"
+                        else "${playbackSpeed}x"
+                    PlaylistItem(
+                            title = item.name,
+                            status = if (isCurrentlyPlaying) statusPlaying else statusWaiting,
+                            duration =
+                                    if (isCurrentlyPlaying) {
+                                        val seconds = currentPosition / 1000
+                                        val minutes = seconds / 60
+                                        val remainingSeconds = seconds % 60
+                                        "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+                                    } else "0:00",
+                            totalDuration =
+                                    if (isCurrentlyPlaying) {
+                                        val seconds = totalDuration / 1000
+                                        val minutes = seconds / 60
+                                        val remainingSeconds = seconds % 60
+                                        "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
+                                    } else {
+                                        item.duration?.let {
+                                            "${it / 60}:${(it % 60).toString().padStart(2, '0')}"
+                                        }
+                                                ?: ""
+                                    },
+                            progress = if (isCurrentlyPlaying) progress else 0.0f,
+                            isPlaying = isCurrentlyPlaying,
+                            imageUrl = item.imageUrl,
+                            speedText = displaySpeed
+                    )
+                }
+            }
 
     LaunchedEffect(playlistItems) {
         // Log playlist items for debugging
         println("StoryListBottomSheet: Loaded ${playlistItems.size} playlist items")
         playlistItems.forEachIndexed { index, item ->
-            println("StoryListBottomSheet: Item $index: ${item.title}, Status: ${item.status}, Duration: ${item.duration}")
+            println(
+                    "StoryListBottomSheet: Item $index: ${item.title}, Status: ${item.status}, Duration: ${item.duration}"
+            )
         }
     }
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(animatedHeight),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = Color.White,
-        shadowElevation = 8.dp
+            modifier = Modifier.fillMaxWidth().height(animatedHeight),
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            color = Color.White,
+            shadowElevation = 8.dp
     ) {
         Column {
             // Drag handle - optimized for performance
             Box(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 16.dp, bottom = 8.dp)
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { isDragging = true },
-                            onDragEnd = {
-                                // Find closest snap point and update
-                                val closestSnapPoint = findClosestSnapPoint(dragHeight)
-                                isDragging = false
-                                onSnapPointChange(closestSnapPoint)
+                    Modifier.align(Alignment.CenterHorizontally)
+                            .padding(top = 16.dp, bottom = 8.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                        onDragStart = { isDragging = true },
+                                        onDragEnd = {
+                                            // Find closest snap point and update
+                                            val closestSnapPoint = findClosestSnapPoint(dragHeight)
+                                            isDragging = false
+                                            onSnapPointChange(closestSnapPoint)
+                                        }
+                                ) { _, dragAmount ->
+                                    // Convert drag amount to dp using proper density context
+                                    val dragDelta = with(density) { dragAmount.y.toDp() }
+                                    dragHeight =
+                                            (dragHeight - dragDelta).coerceIn(
+                                                    snapHeights[BottomSheetSnapPoint.MINIMIZED]!!,
+                                                    snapHeights[BottomSheetSnapPoint.EXPANDED]!!
+                                            )
+                                }
                             }
-                        ) { _, dragAmount ->
-                            // Convert drag amount to dp using proper density context
-                            val dragDelta = with(density) { dragAmount.y.toDp() }
-                            dragHeight =
-                                (dragHeight - dragDelta).coerceIn(
-                                    snapHeights[BottomSheetSnapPoint.MINIMIZED]!!,
-                                    snapHeights[BottomSheetSnapPoint.EXPANDED]!!
-                                )
-                        }
-                    }
             ) {
                 Box(
-                    Modifier
-                        .width(40.dp)
-                        .height(4.dp)
-                        .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
+                        Modifier.width(40.dp)
+                                .height(4.dp)
+                                .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
                 )
             }
 
             // Header - stable composable
             Text(
-                text =
-                    when (contentType) {
-                        BottomSheetContent.STORY_LIST -> storyListTitle
-                        BottomSheetContent.PLAYLIST -> playlistTitle
-                        BottomSheetContent.DETAIL -> ""
-                    },
-                style = MaterialTheme.typography.titleSmall,
-                color = WoodBrown700,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-                    .padding(bottom = 4.dp)
+                    text =
+                            when (contentType) {
+                                BottomSheetContent.STORY_LIST -> storyListTitle
+                                BottomSheetContent.PLAYLIST -> playlistTitle
+                                BottomSheetContent.DETAIL -> ""
+                            },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = WoodBrown700,
+                    modifier =
+                            Modifier.fillMaxWidth()
+                                    .wrapContentWidth(Alignment.CenterHorizontally)
+                                    .padding(bottom = 4.dp)
             )
 
             // Scrollable content with optimized item count
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 16.dp), // More padding for modern look
-                verticalArrangement = Arrangement.spacedBy(12.dp) // More space between cards
+                    modifier =
+                            Modifier.fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(horizontal = 16.dp), // More padding for modern look
+                    verticalArrangement = Arrangement.spacedBy(12.dp) // More space between cards
             ) {
                 when (contentType) {
                     BottomSheetContent.STORY_LIST -> {
                         if (isLoading) {
                             // Show 2 skeleton items instead of spinner
-                            items(2) { index ->
-                                StoryListItemSkeleton()
-                            }
+                            items(2) { index -> StoryListItemSkeleton() }
                         } else {
                             // Use pre-processed localized data directly!
                             items(
-                                items = localizedStoryItems,
-                                key = { item -> item.peripheralId }
+                                    items = localizedStoryItems,
+                                    key = { item -> item.peripheralId }
                             ) { localizedItem ->
                                 val index = localizedStoryItems.indexOf(localizedItem)
                                 val imageUrl =
-                                    if (localizedItem.imgSrcList.isNotBlank()) localizedItem.imgSrcList else null
+                                        if (localizedItem.imgSrcList.isNotBlank())
+                                                localizedItem.imgSrcList
+                                        else null
 
                                 StoryListItem(
-                                    title = localizedItem.name,
-                                    duration = Func.formatDuration(localizedItem.descriptionAudioDuration ?: 60, langCode),
-                                    sectionName = localizedItem.sectionName,
-                                    imageUrl = imageUrl,
-                                    isSelected = index == 0, // First item selected
-                                    isActive = index == 2,    // Third item active
-                                    number = index + 1 // Show 1-based numbering
+                                        title = localizedItem.name,
+                                        duration =
+                                                Func.formatDuration(
+                                                        localizedItem.descriptionAudioDuration
+                                                                ?: 60,
+                                                        langCode
+                                                ),
+                                        sectionName = localizedItem.sectionName,
+                                        imageUrl = imageUrl,
+                                        isSelected = index == 0, // First item selected
+                                        isActive = index == 2, // Third item active
+                                        number = index + 1 // Show 1-based numbering
                                 )
                             }
                         }
                     }
-
                     BottomSheetContent.PLAYLIST -> {
-                        items(
-                            items = playlistItems,
-                            key = { it.title }
-                        ) { item ->
+                        items(items = playlistItems, key = { it.title }) { item ->
                             Spacer(Modifier.height(8.dp))
                             PlaylistItemView(
-                                item = item,
-                                onPlayPause = {
-                                    if (item.isPlaying) {
-                                        playlistService.pause()
-                                    } else {
-                                        // Find the corresponding MediaItem in the queue by title (name)
-                                        val mediaItem = queue.find { it.name == item.title }
-                                        if (mediaItem != null) {
-                                            // Check if this is the current item or if nothing is playing
-                                            val canPlay = currentItem == null ||
-                                                    (currentItem?.id == mediaItem.id && currentItem?.url == mediaItem.url)
+                                    item = item,
+                                    onPlayPause = {
+                                        if (item.isPlaying) {
+                                            playlistService.pause()
+                                        } else {
+                                            // Find the corresponding MediaItem in the queue by
+                                            // title (name)
+                                            val mediaItem = queue.find { it.name == item.title }
+                                            if (mediaItem != null) {
+                                                // Check if this is the current item or if nothing
+                                                // is playing
+                                                val canPlay =
+                                                        currentItem == null ||
+                                                                (currentItem?.id == mediaItem.id &&
+                                                                        currentItem?.url ==
+                                                                                mediaItem.url)
 
-                                            if (canPlay) {
-                                                playlistService.resume()
+                                                if (canPlay) {
+                                                    playlistService.resume()
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                                                                onNext = {
-                                    // Only allow skip if this is the currently playing item
-                                    if (item.isPlaying) {
-                                        playlistService.skipToNext()
-                                    }
-                                },
-                                onPrevious = { /* Handle previous */ },
-                                onSeek = { seekPosition ->
-                                    if (item.isPlaying) {
-                                        val seekPositionMs = (seekPosition * totalDuration).toInt()
-                                        playlistService.seekTo(seekPositionMs)
-                                    }
-                                }
+                                    },
+                                    onNext = {
+                                        // Only allow skip if this is the currently playing item
+                                        if (item.isPlaying) {
+                                            playlistService.skipToNext()
+                                        }
+                                    },
+                                    onPrevious = { /* Handle previous */},
+                                    onSeek = { seekPosition ->
+                                        if (item.isPlaying) {
+                                            val seekPositionMs =
+                                                    (seekPosition * totalDuration).toInt()
+                                            playlistService.seekTo(seekPositionMs)
+                                        }
+                                    },
+                                    onSpeedChange = {
+                                        if (item.isPlaying) {
+                                            playlistService.cyclePlaybackSpeed()
+                                        }
+                                    },
                             )
                         }
                     }
-
                     BottomSheetContent.DETAIL -> {
                         // Show minimal content since detail is in floating card
                         item {
                             Text(
-                                text = stringResource("beacon_detail_active"),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = Color(0xFF666666),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentWidth(Alignment.CenterHorizontally)
-                                    .padding(vertical = 32.dp)
+                                    text = stringResource("beacon_detail_active"),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    color = Color(0xFF666666),
+                                    modifier =
+                                            Modifier.fillMaxWidth()
+                                                    .wrapContentWidth(Alignment.CenterHorizontally)
+                                                    .padding(vertical = 32.dp)
                             )
                         }
                     }

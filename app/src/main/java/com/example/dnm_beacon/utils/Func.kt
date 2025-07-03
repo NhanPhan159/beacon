@@ -18,7 +18,8 @@ object Func {
                             url = audioUrl,
                             duration = peripheral.descriptionAudioDuration,
                             name = peripheral.name,
-                            type = "peripheral"
+                            type = "peripheral",
+                            imageUrl = peripheral.imgSrcList
                     )
             return mediaItem
         }

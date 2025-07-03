@@ -282,7 +282,7 @@ fun MapScreen(
         // Floating action buttons
         Column(
                 Modifier.align(Alignment.CenterEnd)
-                        .padding(end = 16.dp, bottom = (screenHeight * 0.4).dp),
+                        .padding(end = 16.dp, bottom = (screenHeight * 0.3).dp),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -346,22 +346,6 @@ fun MapScreen(
                 }
             }
         }
-
-        //        // Floor indicator
-        //        Surface(
-        //                shape = RoundedCornerShape(20.dp),
-        //                color = Color.White,
-        //                shadowElevation = 4.dp,
-        //                modifier = Modifier.align(Alignment.TopCenter).padding(top = 80.dp)
-        //        ) {
-        //            Text(
-        //                    currentFloor.displayName,
-        //                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        //                    fontWeight = FontWeight.Medium,
-        //                    fontSize = 14.sp,
-        //                    color = Color(0xFFFFA726)
-        //            )
-        //        }
 
         // Conditionally show bottom sheet or floating beacon detail card
         Box(modifier = Modifier.align(Alignment.BottomCenter)) {

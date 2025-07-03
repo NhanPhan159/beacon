@@ -2,6 +2,7 @@ package com.example.dnm_beacon.ui.screens
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -227,6 +226,8 @@ private fun PeripheralDetailContent(
         val mediaItem =
                 remember(peripheral) { Func.getMediaItemFromLocalizedPeripheral(peripheral) }
 
+        val playbackSpeed by playlistService.playbackSpeed.collectAsState()
+
         Column(modifier = Modifier.fillMaxSize()) {
                 // Custom header
                 Row(
@@ -262,12 +263,8 @@ private fun PeripheralDetailContent(
                                 Text(
                                         text = "${peripheral.intId}. ${peripheral.name}",
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = Black100,
-                                        //                                        fontWeight =
-                                        // FontWeight.Bold,
-                                        //                                        color =
-                                        // Color.Black
-                                        )
+                                        color = Black100
+                                )
                                 Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -391,7 +388,6 @@ private fun PeripheralDetailContent(
                                                         "$formattedCurrentTime / $formattedTotalTime",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = SlateBlue400,
-                                                fontWeight = FontWeight.Medium
                                         )
 
                                         // Progress bar
@@ -419,35 +415,40 @@ private fun PeripheralDetailContent(
                                                                 if (isCurrentlyPlaying) {
                                                                         playlistService.pause()
                                                                 } else {
-                                                                        playlistService
-                                                                                .playImmediately(
-                                                                                        mediaItem
-                                                                                )
+                                                                        playlistService.resume()
                                                                 }
                                                         }
                                                 },
-                                                modifier = Modifier.width(26.dp).height(26.dp)
+                                                modifier = Modifier.width(20.dp).height(20.dp)
                                         ) {
                                                 Icon(
-                                                        imageVector =
+                                                        painter =
                                                                 if (isCurrentlyPlaying)
-                                                                        Icons.Default.Refresh
-                                                                else Icons.Default.PlayArrow,
+                                                                        painterResource(R.drawable.pause)
+                                                                else painterResource(R.drawable.play_icon),
                                                         contentDescription =
                                                                 if (isCurrentlyPlaying) "Pause"
                                                                 else "Play",
                                                         tint = SlateBlue500,
-                                                        modifier = Modifier.size(26.dp)
+                                                        modifier = Modifier.size(16.dp)
                                                 )
                                         }
 
                                         // Speed indicator
+                                        val displaySpeed =
+                                                if (playbackSpeed == 1.0f) "1x"
+                                                else if (playbackSpeed == 1.5f) "1.5x"
+                                                else if (playbackSpeed == 2.0f) "2x"
+                                                else "${playbackSpeed}x"
                                         Text(
-                                                text = "1x",
+                                                text = displaySpeed,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = SlateBlue500,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 20.sp
+                                                fontSize = 16.sp,
+                                                modifier = Modifier.clickable {
+                                                        playlistService.cyclePlaybackSpeed()
+                                                }
                                         )
                                 }
                         }
