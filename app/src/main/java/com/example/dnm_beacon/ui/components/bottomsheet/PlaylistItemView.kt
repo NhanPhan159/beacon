@@ -50,7 +50,8 @@ data class PlaylistItem(
         val progress: Float,
         val isPlaying: Boolean,
         val imageUrl: String? = null,
-        val speedText: String = "1x"
+        val speedText: String = "1x",
+        val peripheralId: String? = null
 )
 
 @Composable
@@ -60,7 +61,8 @@ fun PlaylistItemView(
         onNext: () -> Unit,
         onPrevious: () -> Unit,
         onSeek: ((Float) -> Unit)? = null,
-        onSpeedChange: (() -> Unit)? = null
+        onSpeedChange: (() -> Unit)? = null,
+        onClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
 
@@ -74,7 +76,9 @@ fun PlaylistItemView(
         DevUtils.logI("PlaylistItemView", "item: $item" )
     }
 
-    Box(modifier = Modifier.background(glowColor, RoundedCornerShape(20.dp))) {
+    Box(modifier = Modifier.background(glowColor, RoundedCornerShape(20.dp)).clickable {
+        onClick?.invoke()
+    }) {
         Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Color.White,

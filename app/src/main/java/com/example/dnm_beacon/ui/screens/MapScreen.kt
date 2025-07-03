@@ -82,6 +82,7 @@ fun MapScreen(
 
     // State to store current beacon based on mapViewModel.currentBeaconId
     var currentBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+    var focusBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
 
     LaunchedEffect(Unit) { mapViewModel.setMapMode(MapMode.NORMAL) }
 
@@ -97,7 +98,10 @@ fun MapScreen(
     }
 
     LaunchedEffect(currentBeacon) {
-        currentBeacon?.let { beacon -> contentType = BottomSheetContent.DETAIL }
+        currentBeacon?.let { beacon ->
+            contentType = BottomSheetContent.DETAIL
+            focusBeacon = beacon
+        }
     }
 
     // Function to cycle through snap points
@@ -352,7 +356,7 @@ fun MapScreen(
             if (contentType == BottomSheetContent.DETAIL) {
                 // Show floating beacon detail card at bottom when content type is DETAIL
                 BeaconDetailFloatingCard(
-                        beacon = currentBeacon,
+                        beacon = focusBeacon,
                         playlistService = playlistService,
                         modifier =
                                 Modifier.align(Alignment.BottomCenter)
@@ -369,13 +373,17 @@ fun MapScreen(
             } else {
                 // Show bottom sheet for story list/playlist
                 StoryListBottomSheet(
+                        mapViewModel = mapViewModel,
                         syncViewModel = syncViewModel,
                         currentSnapPoint = currentSnapPoint,
-                        onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
                         contentType = contentType,
-                        onContentTypeChange = { newContentType -> contentType = newContentType },
                         currentFloor = currentFloor,
-                        playlistService = playlistService
+                        playlistService = playlistService,
+                        onSnapPointChange = { newSnapPoint -> currentSnapPoint = newSnapPoint },
+                        onContentTypeChange = { newContentType -> contentType = newContentType },
+                        onFocusBeaconChange = {
+                            focusBeacon = it
+                        }
                 )
             }
         }

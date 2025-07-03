@@ -50,6 +50,7 @@ import com.example.dnm_beacon.ui.components.bottomsheet.StoryListItem
 import com.example.dnm_beacon.ui.components.bottomsheet.StoryListItemSkeleton
 import com.example.dnm_beacon.ui.map.Floor
 import com.example.dnm_beacon.ui.theme.WoodBrown700
+import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.Func
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,13 +58,15 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoryListBottomSheet(
+        mapViewModel: MapViewModel,
         syncViewModel: SyncViewModel,
         currentSnapPoint: BottomSheetSnapPoint,
-        onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
         contentType: BottomSheetContent = BottomSheetContent.STORY_LIST,
-        onContentTypeChange: (BottomSheetContent) -> Unit = {},
         currentFloor: Floor,
-        playlistService: MediaPlaylistService
+        playlistService: MediaPlaylistService,
+        onSnapPointChange: (BottomSheetSnapPoint) -> Unit,
+        onContentTypeChange: (BottomSheetContent) -> Unit = {},
+        onFocusBeaconChange: (PeripheralLocalization) -> Unit = { _ -> }
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -134,6 +137,7 @@ fun StoryListBottomSheet(
         mutableStateOf<List<PeripheralLocalization>>(emptyList())
     }
     var isLoading by remember { mutableStateOf(true) }
+    var selectedDetailItem by remember { mutableStateOf<PeripheralLocalization?>(null) }
 
     LaunchedEffect(syncViewModel, currentFloor, langCode) {
         // Small delay to ensure navigation animation completes first
@@ -193,10 +197,9 @@ fun StoryListBottomSheet(
                                     currentItem?.url == item.url &&
                                     isServicePlaying
                     val displaySpeed =
-                        if (playbackSpeed == 1.0f) "1x"
-                        else if (playbackSpeed == 1.5f) "1.5x"
-                        else if (playbackSpeed == 2.0f) "2x"
-                        else "${playbackSpeed}x"
+                            if (playbackSpeed == 1.0f) "1x"
+                            else if (playbackSpeed == 1.5f) "1.5x"
+                            else if (playbackSpeed == 2.0f) "2x" else "${playbackSpeed}x"
                     PlaylistItem(
                             title = item.name,
                             status = if (isCurrentlyPlaying) statusPlaying else statusWaiting,
@@ -222,7 +225,8 @@ fun StoryListBottomSheet(
                             progress = if (isCurrentlyPlaying) progress else 0.0f,
                             isPlaying = isCurrentlyPlaying,
                             imageUrl = item.imageUrl,
-                            speedText = displaySpeed
+                            speedText = displaySpeed,
+                            peripheralId = item.id
                     )
                 }
             }
@@ -328,7 +332,21 @@ fun StoryListBottomSheet(
                                         imageUrl = imageUrl,
                                         isSelected = index == 0, // First item selected
                                         isActive = index == 2, // Third item active
-                                        number = index + 1 // Show 1-based numbering
+                                        number = index + 1, // Show 1-based numbering
+                                        onClick = {
+                                            //
+                                            // mapViewModel.setCurrentBeaconId(localizedItem.peripheralId)
+                                            //
+                                            // mapViewModel.moveToBeacon(localizedItem.x,
+                                            // localizedItem.y, 20.0)
+                                            onContentTypeChange(BottomSheetContent.DETAIL)
+                                            onFocusBeaconChange(localizedItem)
+                                            mapViewModel.moveToBeacon(
+                                                    localizedItem.x,
+                                                    localizedItem.y,
+                                                    20.0
+                                            )
+                                        }
                                 )
                             }
                         }
@@ -379,11 +397,27 @@ fun StoryListBottomSheet(
                                             playlistService.cyclePlaybackSpeed()
                                         }
                                     },
+                                    onClick = {
+                                        // When clicked, switch to detail view for this item
+                                        onContentTypeChange(BottomSheetContent.DETAIL)
+                                        // Focus the corresponding beacon
+                                        val focusedItem =
+                                                localizedStoryItems.find {
+                                                    it.peripheralId == item.peripheralId
+                                                }
+                                        if (focusedItem != null) {
+                                            onFocusBeaconChange(focusedItem)
+                                            mapViewModel.moveToBeacon(
+                                                    focusedItem.x,
+                                                    focusedItem.y,
+                                                    20.0
+                                            )
+                                        }
+                                    }
                             )
                         }
                     }
                     BottomSheetContent.DETAIL -> {
-                        // Show minimal content since detail is in floating card
                         item {
                             Text(
                                     text = stringResource("beacon_detail_active"),

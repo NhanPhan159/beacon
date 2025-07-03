@@ -139,7 +139,9 @@ fun PeripheralDetailScreen(
                         mediaItem?.let { media -> current.id == media.id && isServicePlaying }
                 } == true
 
-        Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
+        Column(modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)) {
                 // Content with loading and error states
                 when {
                         isLoading -> {
@@ -232,9 +234,10 @@ private fun PeripheralDetailContent(
                 // Custom header
                 Row(
                         modifier =
-                                Modifier.fillMaxWidth()
-                                        .background(Color.White)
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(Color.White)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                         ) {
                         // Back button
@@ -300,16 +303,24 @@ private fun PeripheralDetailContent(
                 }
 
                 // Scrollable content
-                Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState)) {
+                Column(modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)) {
                         // Hero image with pagination dots
-                        Box(modifier = Modifier.fillMaxWidth().height(200.dp).padding(horizontal = 16.dp).clip(
-                            RoundedCornerShape(12.dp))) {
+                        Box(modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .padding(horizontal = 16.dp)
+                            .clip(
+                                RoundedCornerShape(12.dp)
+                            )) {
                             if (peripheral.imgSrcList.isBlank()) {
                                         // Placeholder image if no image source is provided
                                         Box(
-                                                modifier = Modifier.fillMaxSize()
-                                                        .background(Color.LightGray)
-                                                        .clip(RoundedCornerShape(8.dp)),
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color.LightGray)
+                                                    .clip(RoundedCornerShape(8.dp)),
                                                 contentAlignment = Alignment.Center
                                         ) {
                                                 Text(
@@ -335,35 +346,39 @@ private fun PeripheralDetailContent(
                                 // Pagination dots
                                 Row(
                                         modifier =
-                                                Modifier.align(Alignment.BottomCenter)
-                                                        .padding(16.dp),
+                                                Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .padding(16.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                         repeat(3) { index ->
                                                 Box(
                                                         modifier =
-                                                                Modifier.size(8.dp)
-                                                                        .background(
-                                                                                color =
-                                                                                        if (index ==
-                                                                                                        0
-                                                                                        )
-                                                                                                Color.White
-                                                                                        else
-                                                                                                Color.White
-                                                                                                        .copy(
-                                                                                                                alpha =
-                                                                                                                        0.5f
-                                                                                                        ),
-                                                                                shape = CircleShape
-                                                                        )
+                                                                Modifier
+                                                                    .size(8.dp)
+                                                                    .background(
+                                                                        color =
+                                                                            if (index ==
+                                                                                0
+                                                                            )
+                                                                                Color.White
+                                                                            else
+                                                                                Color.White
+                                                                                    .copy(
+                                                                                        alpha =
+                                                                                            0.5f
+                                                                                    ),
+                                                                        shape = CircleShape
+                                                                    )
                                                 )
                                         }
                                 }
                         }
 
                         // Audio player section
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
+                        Column(modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp)) {
                                 // Time and progress
                                 Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -401,9 +416,10 @@ private fun PeripheralDetailContent(
                                         LinearProgressIndicator(
                                                 progress = { progress },
                                                 modifier =
-                                                        Modifier.weight(1f)
-                                                                .height(4.dp)
-                                                                .clip(RoundedCornerShape(2.dp)),
+                                                        Modifier
+                                                            .weight(1f)
+                                                            .height(4.dp)
+                                                            .clip(RoundedCornerShape(2.dp)),
                                                 color = SlateBlue500,
                                                 trackColor = Color(0xFFE0E0E0)
                                         )
@@ -419,7 +435,9 @@ private fun PeripheralDetailContent(
                                                                 }
                                                         }
                                                 },
-                                                modifier = Modifier.width(20.dp).height(20.dp)
+                                                modifier = Modifier
+                                                    .width(20.dp)
+                                                    .height(20.dp)
                                         ) {
                                                 Icon(
                                                         painter =
@@ -461,8 +479,9 @@ private fun PeripheralDetailContent(
                                         fontWeight = FontWeight.Bold,
                                         color = Color.Black,
                                         modifier =
-                                                Modifier.padding(horizontal = 16.dp)
-                                                        .padding(bottom = 8.dp)
+                                                Modifier
+                                                    .padding(horizontal = 16.dp)
+                                                    .padding(bottom = 8.dp)
                                 )
 
                                 if (artifacts.isNotEmpty()) {
@@ -481,16 +500,17 @@ private fun PeripheralDetailContent(
                                                                 // Artifact image container
                                                                 Box(
                                                                         modifier =
-                                                                                Modifier.size(60.dp)
-                                                                                        .background(
-                                                                                                color =
-                                                                                                        WoodBrown400,
-                                                                                                shape =
-                                                                                                        CircleShape
-                                                                                        )
-                                                                                        .clip(
-                                                                                                CircleShape
-                                                                                        ),
+                                                                                Modifier
+                                                                                    .size(60.dp)
+                                                                                    .background(
+                                                                                        color =
+                                                                                            WoodBrown400,
+                                                                                        shape =
+                                                                                            CircleShape
+                                                                                    )
+                                                                                    .clip(
+                                                                                        CircleShape
+                                                                                    ),
                                                                         contentAlignment =
                                                                                 Alignment.Center
                                                                 ) {
@@ -566,45 +586,49 @@ private fun PeripheralDetailContent(
                                         }
                                 } else {
                                         // Fallback to placeholder if no artifacts
-                                        LazyRow(
-                                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                                contentPadding = PaddingValues(horizontal = 16.dp)
-                                        ) {
-                                                items(2) { index ->
-                                                        Box(
-                                                                modifier =
-                                                                        Modifier.size(60.dp)
-                                                                                .background(
-                                                                                        color =
-                                                                                                WoodBrown400,
-                                                                                        shape =
-                                                                                                CircleShape
-                                                                                )
-                                                                                .padding(12.dp)
-                                                        ) {
-                                                                // Placeholder for artifact images
-                                                                Box(
-                                                                        modifier =
-                                                                                Modifier.fillMaxSize()
-                                                                                        .background(
-                                                                                                color =
-                                                                                                        Color.White
-                                                                                                                .copy(
-                                                                                                                        alpha =
-                                                                                                                                0.3f
-                                                                                                                ),
-                                                                                                shape =
-                                                                                                        CircleShape
-                                                                                        )
-                                                                )
-                                                        }
-                                                }
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp)
+                                    ) {
+                                        items(2) { index ->
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .size(60.dp)
+                                                        .background(
+                                                            color =
+                                                                WoodBrown400,
+                                                            shape =
+                                                                CircleShape
+                                                        )
+                                                        .padding(12.dp)
+                                            ) {
+                                                // Placeholder for artifact images
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .background(
+                                                                color =
+                                                                    Color.White
+                                                                        .copy(
+                                                                            alpha =
+                                                                                0.3f
+                                                                        ),
+                                                                shape =
+                                                                    CircleShape
+                                                            )
+                                                )
+                                            }
                                         }
+                                    }
                                 }
                         }
 
                         // Details section
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Column(modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)) {
                                 Text(
                                         text = stringResource("details"),
                                         style = MaterialTheme.typography.titleMedium,
