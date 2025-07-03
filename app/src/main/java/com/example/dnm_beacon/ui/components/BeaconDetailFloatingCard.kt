@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
@@ -34,18 +35,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.dnm_beacon.R
 import com.example.dnm_beacon.services.MediaPlaylistService
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
+import com.example.dnm_beacon.ui.theme.SlateBlue400
+import com.example.dnm_beacon.ui.theme.SlateBlue500
+import com.example.dnm_beacon.ui.theme.WoodBrown400
+import com.example.dnm_beacon.ui.theme.WoodBrown500
 import com.example.dnm_beacon.utils.DevUtils
 import com.example.dnm_beacon.utils.Func
-import px
-import pxSp
 
 @Composable
 fun BeaconDetailFloatingCard(
@@ -56,6 +63,8 @@ fun BeaconDetailFloatingCard(
         onNavigateToPeripheralDetail: (PeripheralLocalization) -> Unit = {}
 ) {
     val context = LocalContext.current
+
+    val density = LocalDensity.current
 
     // Get real-time data from playlist service
     val currentItem by playlistService.currentItem.collectAsState()
@@ -70,18 +79,17 @@ fun BeaconDetailFloatingCard(
                 modifier =
                         modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.px)
+                            .padding(horizontal = 16.dp)
                             .clickable {
                                 onNavigateToPeripheralDetail(beaconData)
                             },
-                shape = RoundedCornerShape(24.px),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.px),
+                shape = RoundedCornerShape(24.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
             Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.px),
             ) {
                 // Header image
                 AsyncImage(
@@ -98,8 +106,8 @@ fun BeaconDetailFloatingCard(
                         modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(120.px)
-                                    .clip(RoundedCornerShape(topStart = 16.px, topEnd = 16.px))
+                                    .height(140.dp)
+                                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                                     .background(Color(0xFFF5F5F5)),
                         contentScale = ContentScale.Crop
                 )
@@ -109,18 +117,15 @@ fun BeaconDetailFloatingCard(
                         modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 8.px).padding(horizontal = 16.px),
+                                    .padding(vertical = 8.dp).padding(horizontal = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Title
                     Text(
-                            text = beaconData.name,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black,
-                            fontSize = 16.pxSp
+                        text = "${beaconData.intId}.${beaconData.name}",
+                        style = MaterialTheme.typography.titleSmall
                     )
-                    Spacer(modifier = Modifier.size(4.px))
-
+                    Spacer(modifier = Modifier.height(4.dp))
                     // Location with pin icon
                     if (beaconData.sectionName.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,24 +133,26 @@ fun BeaconDetailFloatingCard(
                                     imageVector = Icons.Default.LocationOn,
                                     contentDescription = "Location Icon",
                                     tint = Color(0xFFFFA726),
-                                    modifier = Modifier.size(16.px)
+                                    modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.px))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                     text = beaconData.sectionName,
-                                    fontSize = 14.pxSp,
-                                    color = Color(0xFF666666),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SlateBlue500
+//                                    fontSize = 14.sp,
+//                                    color = Color(0xFF666666),
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.size(4.px))
+//                    Spacer(modifier = Modifier.size(4.dp))
 
                     // Audio controls section - all in one row
                     Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.px)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         // Time display
                         val formattedCurrentTime = formatTime(currentPosition)
@@ -153,9 +160,11 @@ fun BeaconDetailFloatingCard(
 
                         Text(
                                 text = "$formattedCurrentTime / $formattedTotalTime",
-                                fontSize = 12.pxSp,
-                                color = Color(0xFF666666),
-                                fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SlateBlue400
+//                                fontSize = 12.sp,
+//                                color = Color(0xFF666666),
+//                                fontWeight = FontWeight.Medium,
                         )
 
                         // Progress bar
@@ -172,8 +181,8 @@ fun BeaconDetailFloatingCard(
                                 modifier =
                                         Modifier
                                             .weight(1f)
-                                            .height(4.px)
-                                            .clip(RoundedCornerShape(2.px)),
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp)),
                                 color = Color(0xFFFFA726),
                                 trackColor = Color(0xFFE0E0E0),
                         )
@@ -191,7 +200,7 @@ fun BeaconDetailFloatingCard(
                                         }
                                     }
                                 },
-                            modifier = Modifier.width(20.px)
+                            modifier = Modifier.width(20.dp).height(20.dp)
                         ) {
                             val isCurrentlyPlaying =
                                     currentItem?.let { current ->
@@ -203,30 +212,32 @@ fun BeaconDetailFloatingCard(
                             Icon(
                                 painter = if (isCurrentlyPlaying) painterResource(R.drawable.pause) else painterResource(R.drawable.play_icon),
                                 contentDescription = if (isCurrentlyPlaying) "Pause" else "Play",
-                                tint = Color.Black,
-                                modifier = Modifier.size(16.px)
+                                tint = WoodBrown500,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
                         // Next button
                         IconButton(
                                 onClick = { playlistService.skipToNext() },
-                            modifier = Modifier.width(20.px)
+                            modifier = Modifier.width(20.dp).height(20.dp)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.skip),
                                 contentDescription = "Next",
-                                modifier = Modifier.size(16.px)
+                                modifier = Modifier.size(16.dp),
+                                tint = WoodBrown500
                             )
                         }
 
                         // Speed indicator
                         Text(
                                 text = "1x",
-                                fontSize = 12.pxSp,
-                                color = Color.Black,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.width(16.px)
+                                fontSize = 14.sp,
+                                color = WoodBrown500,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(24.dp),
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -295,7 +306,7 @@ fun BeaconDetailFloatingCardPreview() {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xFFF5F5F5))
-                    .padding(16.px),
+                    .padding(16.dp),
                 contentAlignment = Alignment.Center
         ) {
             BeaconDetailFloatingCard(

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import com.example.dnm_beacon.ui.components.BottomNavBar
 import com.example.dnm_beacon.ui.components.BottomSheetContent
 import com.example.dnm_beacon.ui.components.MapComponent
 import com.example.dnm_beacon.ui.screens.s.PeripheralDetailScreen
+import com.example.dnm_beacon.ui.theme.SlateBlue100
 import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.DevUtils
@@ -420,7 +420,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             Surface(
                     shape = RoundedCornerShape(30.dp),
                     shadowElevation = 8.dp,
-                    color = MaterialTheme.colorScheme.background,
+                    color = SlateBlue100,
                     modifier = Modifier.weight(1f).height(64.dp)
             ) {
                 BottomNavBar(

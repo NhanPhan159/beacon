@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,11 +36,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.dnm_beacon.R
+import com.example.dnm_beacon.ui.theme.SlateBlue500
+import com.mapbox.maps.extension.style.layers.properties.generated.TextTransform
 
 @Composable
 fun StoryListItem(
@@ -94,7 +99,7 @@ fun StoryListItem(
                         contentDescription = null,
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .size(MetricsUtil.convertPixelsToDp(64f, null).dp),
+                            .size(64.dp),
                         contentScale = ContentScale.Crop
                     )
                 } else {
@@ -105,26 +110,21 @@ fun StoryListItem(
                     )
                }
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Number and Title Row
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (number != null) {
                             Text(
                                 text = "$number.",
-                                fontWeight = FontWeight.Medium,
-                                fontSize = MetricsUtil.convertPixelsToDp(14f, null).sp,
-                                color = Color(0xFF222222)
+                                style = MaterialTheme.typography.titleSmall
                             )
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
                             text = title,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = MetricsUtil.convertPixelsToDp(14f, null).sp,
-                            color = Color(0xFF222222)
+                            style = MaterialTheme.typography.titleSmall
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
                     // Details Row
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -132,20 +132,23 @@ fun StoryListItem(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(2f)
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                Icons.Default.DateRange,
-                                contentDescription = null,
-                                tint = Color(0xFF90A4AE),
-                                modifier = Modifier.size(16.dp)
+//                                Icons.Default.DateRange,
+                                painter = painterResource(R.drawable.clock),
+                                contentDescription = "Duration",
+                                tint = SlateBlue500,
+                                modifier = Modifier.size(8.dp)
                             )
-                            Spacer(Modifier.width(2.dp))
+                            Spacer(Modifier.width(4.dp))
                             Text(
                                 text = duration,
-                                fontSize = 14.sp,
-                                color = Color(0xFF90A4AE),
-                                maxLines = 1
+                                color = SlateBlue500,
+                                style = MaterialTheme.typography.bodySmall
+//                                fontSize = 14.sp,
+//                                color = Color(0xFF90A4AE),
+//                                maxLines = 1
                             )
                         }
                         Row(
@@ -154,17 +157,16 @@ fun StoryListItem(
                             horizontalArrangement = Arrangement.Start
                         ) {
                             Icon(
-                                Icons.Default.Place,
-                                contentDescription = null,
-                                tint = Color(0xFF90A4AE),
-                                modifier = Modifier.size(16.dp)
+                                painter = painterResource(R.drawable.localtion_outline),
+                                contentDescription = "location",
+                                tint = SlateBlue500,
+                                modifier = Modifier.size(8.dp)
                             )
-                            Spacer(Modifier.width(2.dp))
+                            Spacer(Modifier.width(4.dp))
                             Text(
                                 text = sectionName,
-                                fontSize = 14.sp,
-                                color = Color(0xFF90A4AE),
-                                maxLines = 2
+                                color = SlateBlue500,
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }

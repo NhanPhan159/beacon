@@ -18,6 +18,8 @@ import org.altbeacon.beacon.BeaconParser
 import org.altbeacon.beacon.Region
 import kotlin.math.pow
 
+const val isSimulating = false
+
 class DnmBeaconManager(
         private val context: Context,
         private val config: ScanConfig = ScanConfig.default()
@@ -39,7 +41,7 @@ class DnmBeaconManager(
         beaconManager.bind(this)
 
         // Set up beacon simulator for testing (especially useful in emulator)
-        if(AppConstants.isDev) {
+        if(AppConstants.isDev && isSimulating) {
             BeaconManager.setBeaconSimulator(beaconSimulator)
         }
     }
@@ -177,4 +179,5 @@ class DnmBeaconManager(
 
     /** Get access to the beacon simulator for testing and configuration */
     fun getBeaconSimulator(): DnmBeaconSimulator = beaconSimulator
+
 }

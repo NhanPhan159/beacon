@@ -1,6 +1,5 @@
 package com.example.dnm_beacon.ui.components
 
-import MetricsUtil
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -18,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +49,7 @@ import com.example.dnm_beacon.ui.components.bottomsheet.PlaylistItemView
 import com.example.dnm_beacon.ui.components.bottomsheet.StoryListItem
 import com.example.dnm_beacon.ui.components.bottomsheet.StoryListItemSkeleton
 import com.example.dnm_beacon.ui.map.Floor
+import com.example.dnm_beacon.ui.theme.WoodBrown700
 import com.example.dnm_beacon.utils.Func
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -267,8 +268,8 @@ fun StoryListBottomSheet(
                         BottomSheetContent.PLAYLIST -> playlistTitle
                         BottomSheetContent.DETAIL -> ""
                     },
-                fontWeight = FontWeight.Medium,
-                fontSize = MetricsUtil.convertPixelsToDp(14f,null).sp,
+                style = MaterialTheme.typography.titleSmall,
+                color = WoodBrown700,
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentWidth(Alignment.CenterHorizontally)
