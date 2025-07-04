@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.screens
 
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -61,7 +62,10 @@ import com.example.dnm_beacon.ui.theme.Primary500
 import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,19 +99,37 @@ fun MapScreen(
 
         LaunchedEffect(currentBeaconId, langCode) {
                 currentBeaconId?.let { beaconId ->
-                        currentBeacon =
-                                try {
-                                        syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
-                                } catch (e: Exception) {
-                                        null
-                                }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            // Small delay to ensure navigation completes first
+                            delay(50)
+
+                            val beacon = syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
+
+                            // Update UI on main thread
+                            withContext(Dispatchers.Main) {
+                                currentBeacon = beacon
+                                Log.d("MapScreen", "Background: Loaded beacon data for $beaconId")
+                            }
+                        } catch (e: Exception) {
+                            Log.e("MapScreen", "Background error loading beacon data: ${e.message}")
+                            withContext(Dispatchers.Main) {
+                                currentBeacon = null
+                            }
+                        }
+                    }
+                } ?: run {
+                    currentBeacon = null
                 }
         }
 
         LaunchedEffect(currentBeacon) {
                 currentBeacon?.let { beacon ->
+                    scope.launch {
+                        delay(100)
                         contentType = BottomSheetContent.DETAIL
                         focusBeacon = beacon
+                    }
                 }
         }
 
@@ -203,12 +225,12 @@ fun MapScreen(
 
                         // Center animated toggle switch between auto and explore modes
                         val toggleAnimation by
-                                animateFloatAsState(
-                                        targetValue =
-                                                if (currentAppMode == AppMode.AUTO) 0f else 1f,
-                                        animationSpec = tween(durationMillis = 300),
-                                        label = "toggle_animation"
-                                )
+                        animateFloatAsState(
+                                targetValue =
+                                        if (currentAppMode == AppMode.AUTO) 0f else 1f,
+                                animationSpec = tween(durationMillis = 300),
+                                label = "toggle_animation"
+                        )
 
                         Surface(
                                 shape = RoundedCornerShape(12.dp),

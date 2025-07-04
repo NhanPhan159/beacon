@@ -66,6 +66,18 @@ object LanguageState {
     fun getCurrentAccentCode(): String {
         return _selectedVoiceAccent?.languageCode ?: "vi-north"
     }
+    
+    /**
+     * Get the current language code for API requests
+     * Returns voice accent code for Vietnamese (e.g., "vi-south"), simple code for others
+     */
+    fun getCurrentLanguageCode(): String {
+        return if (isVietnameseSelected()) {
+            getCurrentAccentCode()
+        } else {
+            selectedLanguage.code
+        }
+    }
 }
 
 @Composable
@@ -80,8 +92,5 @@ fun rememberVoiceAccentState(): VoiceAccent? {
 
 @Composable
 fun rememberLanguageCode(): String {
-    if (LanguageState.isVietnameseSelected()) {
-        return LanguageState.selectedVoiceAccent?.languageCode ?: "vi-north"
-    }
-    return LanguageState.selectedLanguage.code
+    return LanguageState.getCurrentLanguageCode()
 }

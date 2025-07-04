@@ -20,6 +20,9 @@ import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.config.ApiConstants
 import com.example.dnm_beacon.ui.screens.MainNavScreen
 import com.example.dnm_beacon.ui.theme.MyAppTheme
+import com.example.dnm_beacon.session.SessionManager
+import com.example.dnm_beacon.sync.SyncViewModel
+import com.example.dnm_beacon.ui.theme.MyAppTheme
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -57,11 +60,18 @@ class MainActivity : ComponentActivity() {
         val bluetoothManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         bluetoothAdapter = bluetoothManager.adapter
 
-        // Initialize simple beacon manager
-        beaconManager = DnmBeaconManager(this)
+        // Initialize session logging first
+        SessionManager.initialize(this)
 
-        // Initialize Client ID for AI Assistant once when app starts
+        // Initialize the global client ID for AI assistant
         initializeAssistantClientId()
+
+        // Initialize navigation optimization immediately for smooth navigation
+        val syncViewModel = SyncViewModel(this, true)
+        syncViewModel.initializeForNavigation()
+
+        // Initialize beacon manager
+        beaconManager = DnmBeaconManager(this)
 
         // Observe beaconsLiveData and log changes
         beaconManager.beaconsLiveData.observe(

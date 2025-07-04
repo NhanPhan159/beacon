@@ -99,14 +99,34 @@ class SyncViewModel(private val context: Context, private val isSyncFile: Boolea
 
                 // Build floor cache for fast lookups
                 buildFloorCache()
+                
+                // Also preload common language data
+                val commonLanguages = listOf("en", "vi", "vi-north", "vi-south")
+                commonLanguages.forEach { langCode ->
+                    try {
+                        launch { getAllLocalizedPeripherals(langCode) }
+                        launch { getAllLocalizedSections(langCode) }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Error preloading data for language $langCode: ${e.message}")
+                    }
+                }
 
-                Log.i(TAG, "Essential data preloading completed")
+                Log.i(TAG, "Essential data preloading completed successfully")
             } catch (e: Exception) {
                 Log.e(TAG, "Error during essential data preloading", e)
             } finally {
                 _isPreloading = false
             }
         }
+    }
+    
+    /** Initialize for immediate navigation - call this as soon as possible */
+    fun initializeForNavigation() {
+        // Start preloading immediately in background
+        preloadEssentialData()
+        
+        // Also preload floor cache
+        preloadFloorCache()
     }
 
     /** Preload floor cache for ultra-fast floor lookups */

@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.components
 
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,8 @@ import com.example.dnm_beacon.sync.database.Peripheral
 import com.example.dnm_beacon.models.TourRoute
 import com.example.dnm_beacon.sync.SyncViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -28,16 +31,36 @@ fun PeripheralListView(
     onBack: () -> Unit
 ) {
     var peripherals by remember { mutableStateOf<List<Peripheral>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(route) {
-        isLoading = true
-        peripherals = withContext(Dispatchers.IO) {
-            val allPeripherals = syncViewModel.getAllPeripherals()
-            val peripheralMap = allPeripherals.associateBy { it.id }
-            route.destinations.mapNotNull { destination -> peripheralMap[destination.peripheral_id] }
+        scope.launch(Dispatchers.IO) {
+            try {
+                delay(100)
+                
+                withContext(Dispatchers.Main) {
+                    isLoading = true
+                }
+                
+                val allPeripherals = syncViewModel.getAllPeripherals()
+                val peripheralMap = allPeripherals.associateBy { it.id }
+                val routePeripherals = route.destinations.mapNotNull { destination -> 
+                    peripheralMap[destination.peripheral_id] 
+                }
+                
+                withContext(Dispatchers.Main) {
+                    peripherals = routePeripherals
+                    isLoading = false
+                    Log.d("PeripheralListView", "Background: Loaded ${routePeripherals.size} peripherals for route")
+                }
+            } catch (e: Exception) {
+                Log.e("PeripheralListView", "Background error loading peripherals: ${e.message}")
+                withContext(Dispatchers.Main) {
+                    isLoading = false
+                }
+            }
         }
-        isLoading = false
     }
 
     Surface(

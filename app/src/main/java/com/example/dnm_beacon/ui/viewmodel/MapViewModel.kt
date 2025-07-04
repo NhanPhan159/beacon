@@ -14,6 +14,9 @@ import com.example.dnm_beacon.ui.map.FloorData
 import com.example.dnm_beacon.models.TourRoute
 import com.example.dnm_beacon.models.TourProgress
 import com.example.dnm_beacon.utils.DevUtils
+import com.example.dnm_beacon.session.SessionManager
+import com.example.dnm_beacon.session.ELogModeAction
+import android.content.Context
 
 enum class MapMode {
     NORMAL,     // Regular map view
@@ -40,6 +43,9 @@ class MapViewModel : ViewModel() {
 
     // MapboxMap reference for animations (will be set from UI)
     private var mapboxMap: com.mapbox.maps.MapboxMap? = null
+    
+    // Context for session logging (will be set from UI)
+    private var context: Context? = null
 
     // Consolidated app state to reduce recomposition
     private val _appState = mutableStateOf(
@@ -104,9 +110,42 @@ class MapViewModel : ViewModel() {
         _tourState.value.tourProgress != null && _appState.value.guideState == GuideState.ACTIVE_TOUR
     }
 
+    // Set context for session logging
+    fun setContext(ctx: Context) {
+        context = ctx
+    }
+    
+    // Session logging methods
+    fun logPeripheralSelection(peripheralId: String) {
+        context?.let { ctx ->
+            SessionManager.logAction(ctx, ELogModeAction.SELECT_PERIPHERAL, peripheralId)
+        }
+    }
+    
+    fun logSectionSelection(sectionId: String) {
+        context?.let { ctx ->
+            SessionManager.logAction(ctx, ELogModeAction.SELECT_SECTION, sectionId)
+        }
+    }
+    
+    fun logArtifactSelection(artifactId: String) {
+        context?.let { ctx ->
+            SessionManager.logAction(ctx, ELogModeAction.SELECT_ARTIFACT, artifactId)
+        }
+    }
+
     // Consolidated state update methods
     fun setAppMode(mode: AppMode) {
         _appState.value = _appState.value.copy(appMode = mode)
+        
+        // Log mode change for session logging
+        context?.let { ctx ->
+            val modeValue = when (mode) {
+                AppMode.AUTO -> "Auto"
+                AppMode.DISCOVERY -> "Discovery"
+            }
+            SessionManager.logAction(ctx, ELogModeAction.CHANGE_MODE, modeValue)
+        }
     }
 
     fun toggleAppMode() {
@@ -196,6 +235,9 @@ class MapViewModel : ViewModel() {
 
     fun setCurrentFloor(floor: Floor) {
         _mapState.value = _mapState.value.copy(currentFloor = floor)
+        
+        // Note: Floor changes are not section selections - 
+        // Section selections should be logged when users click on actual section cards in the UI
     }
 
     fun switchToNextFloor() {
