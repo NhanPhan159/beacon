@@ -69,8 +69,8 @@ import com.example.dnm_beacon.ui.theme.Primary500
 import com.example.dnm_beacon.ui.theme.SlateBlue400
 import com.example.dnm_beacon.ui.theme.SlateBlue500
 import com.example.dnm_beacon.ui.theme.WoodBrown400
+import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.Func
-import com.mapbox.maps.extension.style.expressions.dsl.generated.mod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -80,6 +80,7 @@ fun PeripheralDetailScreen(
         peripheralId: String,
         languageCode: String,
         syncViewModel: SyncViewModel,
+        mapViewModel: MapViewModel,
         playlistService: MediaPlaylistService,
         onNavigateBack: () -> Unit,
         onMenuClick: () -> Unit
