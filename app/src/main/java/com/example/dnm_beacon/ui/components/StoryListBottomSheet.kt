@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -149,9 +150,17 @@ fun StoryListBottomSheet(
                     withContext(Dispatchers.IO) {
                         syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode)
                     }
-            localizedStoryItems = localizedPeripherals
+            // Duplicate the list to contain more than 10 items for testing
+            val repeatedList =
+                    if (localizedPeripherals.isNotEmpty()) {
+                        val times = (11.0 / localizedPeripherals.size).toInt().coerceAtLeast(2)
+                        List(times) { localizedPeripherals }.flatten().take(12)
+                    } else {
+                        emptyList()
+                    }
+            localizedStoryItems = repeatedList
             println(
-                    "StoryListBottomSheet: Loaded ${localizedPeripherals.size} items for language $langCode"
+                    "StoryListBottomSheet: Loaded ${repeatedList.size} items for language $langCode"
             )
         } catch (e: Exception) {
             // Handle error gracefully
@@ -292,7 +301,7 @@ fun StoryListBottomSheet(
                     modifier =
                             Modifier.fillMaxWidth()
                                     .wrapContentWidth(Alignment.CenterHorizontally)
-                                    .padding(bottom = 4.dp)
+                                    .padding(bottom = 8.dp)
             )
 
             // Scrollable content with optimized item count
@@ -301,7 +310,8 @@ fun StoryListBottomSheet(
                             Modifier.fillMaxWidth()
                                     .weight(1f)
                                     .padding(horizontal = 16.dp), // More padding for modern look
-                    verticalArrangement = Arrangement.spacedBy(12.dp) // More space between cards
+                    verticalArrangement = Arrangement.spacedBy(12.dp), // More space between cards
+                contentPadding = PaddingValues(bottom = 96.dp)
             ) {
                 when (contentType) {
                     BottomSheetContent.STORY_LIST -> {
@@ -310,9 +320,10 @@ fun StoryListBottomSheet(
                             items(2) { index -> StoryListItemSkeleton() }
                         } else {
                             // Use pre-processed localized data directly!
+                            var i = 0
                             items(
                                     items = localizedStoryItems,
-                                    key = { item -> item.peripheralId }
+                                    key = { item -> "${item.peripheralId}-${i++}" }
                             ) { localizedItem ->
                                 val index = localizedStoryItems.indexOf(localizedItem)
                                 val imageUrl =
@@ -433,8 +444,6 @@ fun StoryListBottomSheet(
                     }
                 }
             }
-
-            Spacer(Modifier.height(32.dp)) // More space at the bottom
         }
     }
 }

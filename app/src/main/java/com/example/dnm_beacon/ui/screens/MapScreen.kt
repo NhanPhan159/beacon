@@ -82,7 +82,7 @@ fun MapScreen(
         val screenHeight = configuration.screenHeightDp
 
         var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
-        var contentType by remember { mutableStateOf(BottomSheetContent.DETAIL) }
+        var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
         val currentFloor by mapViewModel.currentFloor
         val currentAppMode by mapViewModel.appMode
         val langCode = rememberLanguageCode()
@@ -404,7 +404,7 @@ fun MapScreen(
                                         colors =
                                                 ButtonDefaults.buttonColors(
                                                         containerColor = Color.Transparent,
-                                                        contentColor = Color(0xFFFFA726)
+                                                        contentColor = Primary500
                                                 ),
                                         contentPadding = PaddingValues(0.dp),
                                         modifier = Modifier.fillMaxSize()
@@ -428,11 +428,23 @@ fun MapScreen(
                                 shadowElevation = 4.dp,
                                 modifier = Modifier.size(44.dp)
                         ) {
-                                IconButton(onClick = { toggleToPlaylist() }) {
+                                IconButton(
+                                        modifier = Modifier.then(
+                                                if (contentType == BottomSheetContent.PLAYLIST)
+                                                        Modifier.background(
+                                                                color = Primary500
+                                                        )
+                                                else Modifier
+                                        ),
+                                        onClick = { toggleToPlaylist() }) {
                                         Icon(
                                                 painter = painterResource(R.drawable.playlist_item),
                                                 contentDescription = "Switch to Playlist",
-                                                tint = Primary500,
+//                                                tint = Primary500,
+                                                tint =
+                                                        if (contentType == BottomSheetContent.PLAYLIST)
+                                                                Color.White
+                                                        else Primary500,
                                                 modifier = Modifier.size(24.dp)
                                         )
                                 }
