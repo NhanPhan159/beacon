@@ -2,12 +2,20 @@ package com.example.dnm_beacon.services
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.os.Build
 import android.util.Log
 import com.example.dnm_beacon.utils.DevUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.*
+import kotlinx.coroutines.launch
 
 class MediaPlaylistService(private val context: Context) {
     private val _queue = ArrayDeque<MediaItem>()
@@ -17,6 +25,7 @@ class MediaPlaylistService(private val context: Context) {
     private val _totalDuration = MutableStateFlow(0)
     private val _progress = MutableStateFlow(0f)
     private val _isPlayingFlow = MutableStateFlow(false)
+    private val _playbackSpeed = MutableStateFlow(1.0f)
 
     val queueFlow: StateFlow<List<MediaItem>> = _queueFlow.asStateFlow()
     val currentItem: StateFlow<MediaItem?> = _currentItem.asStateFlow()
@@ -24,7 +33,13 @@ class MediaPlaylistService(private val context: Context) {
     val totalDuration: StateFlow<Int> = _totalDuration.asStateFlow()
     val progress: StateFlow<Float> = _progress.asStateFlow()
     val isPlayingFlow: StateFlow<Boolean> = _isPlayingFlow.asStateFlow()
-    val queue: List<MediaItem> get() = _queue.toList()
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+    val queue: List<MediaItem>
+        get() = _queue.toList()
+
+    // Available speed options
+    private val speedOptions = listOf(1f, 1.5f, 2.0f)
+    private var currentSpeedIndex = 0
 
     private var mediaPlayer: MediaPlayer? = null
     private var isPlaying: Boolean = false
@@ -59,9 +74,7 @@ class MediaPlaylistService(private val context: Context) {
     }
 
     fun addAllToQueue(items: List<MediaItem>) {
-        items.forEach { item ->
-            addToQueue(item)
-        }
+        items.forEach { item -> addToQueue(item) }
     }
 
     fun clearQueue() {
@@ -88,23 +101,26 @@ class MediaPlaylistService(private val context: Context) {
 
     private fun startProgressTracking() {
         stopProgressTracking()
-        progressUpdateJob = serviceScope.launch {
-            while (isPlaying && mediaPlayer != null) {
-                try {
-                    val currentPos = mediaPlayer?.currentPosition ?: 0
-                    val duration = mediaPlayer?.duration ?: 0
+        progressUpdateJob =
+                serviceScope.launch {
+                    while (isPlaying && mediaPlayer != null) {
+                        try {
+                            val currentPos = mediaPlayer?.currentPosition ?: 0
+                            val duration = mediaPlayer?.duration ?: 0
 
-                    _currentPosition.value = currentPos
-                    _totalDuration.value = duration
-                    _progress.value = if (duration > 0) currentPos.toFloat() / duration.toFloat() else 0f
+                            _currentPosition.value = currentPos
+                            _totalDuration.value = duration
+                            _progress.value =
+                                    if (duration > 0) currentPos.toFloat() / duration.toFloat()
+                                    else 0f
 
-                    delay(1000) // Update every 100ms
-                } catch (e: Exception) {
-                    Log.e("MediaPlaylistService", "Error updating progress: ${e.message}")
-                    break
+                            delay(1000) // Update every 100ms
+                        } catch (e: Exception) {
+                            Log.e("MediaPlaylistService", "Error updating progress: ${e.message}")
+                            break
+                        }
+                    }
                 }
-            }
-        }
     }
 
     private fun stopProgressTracking() {
@@ -121,6 +137,9 @@ class MediaPlaylistService(private val context: Context) {
                 val mp = MediaPlayer()
                 mp.setDataSource(nextItem.url)
                 mp.setOnPreparedListener { player ->
+                    // Apply current speed when player is prepared
+                    applyCurrentSpeedToPlayer(player)
+
                     isPlaying = true
                     _isPlayingFlow.value = true
                     _currentItem.value = nextItem
@@ -227,7 +246,7 @@ class MediaPlaylistService(private val context: Context) {
         }
     }
 
-            fun skipToNext() {
+    fun skipToNext() {
         Log.d("MediaPlaylistService", "Skipping to next item")
 
         // Check if there's anything to skip
@@ -251,7 +270,10 @@ class MediaPlaylistService(private val context: Context) {
         // Remove current item from queue
         val skippedItem = _queue.removeFirstOrNull()
         _queueFlow.value = _queue.toList()
-        Log.d("MediaPlaylistService", "Skipped item: ${skippedItem?.name}, queue after skip: $_queue")
+        Log.d(
+                "MediaPlaylistService",
+                "Skipped item: ${skippedItem?.name}, queue after skip: $_queue"
+        )
 
         // Start playing next item if available
         if (_queue.isNotEmpty()) {
@@ -305,6 +327,106 @@ class MediaPlaylistService(private val context: Context) {
         playNext()
     }
 
+    fun playImmediatelyWithPosition(item: MediaItem, positionMs: Int) {
+        DevUtils.logD(
+                "MediaPlaylistService",
+                "Playing immediately with position: ${item.name} (${item.id}) at ${positionMs}ms"
+        )
+        clearQueue()
+        _queue.add(item)
+        _queueFlow.value = _queue.toList()
+        playNextWithPosition(positionMs)
+    }
+
+    private fun playNextWithPosition(positionMs: Int) {
+        val nextItem = _queue.firstOrNull()
+        Log.d(
+                "MediaPlaylistService",
+                "Starting to play with position: ${nextItem?.name} - ${nextItem?.url} at ${positionMs}ms"
+        )
+        if (nextItem != null) {
+            try {
+                mediaPlayer?.release()
+                val mp = MediaPlayer()
+                mp.setDataSource(nextItem.url)
+                mp.setOnPreparedListener { player ->
+                    // Apply current speed when player is prepared
+                    applyCurrentSpeedToPlayer(player)
+
+                    // Seek to the specified position
+                    try {
+                        player.seekTo(positionMs)
+                        _currentPosition.value = positionMs
+                        Log.d("MediaPlaylistService", "Seeked to position: ${positionMs}ms")
+                    } catch (e: Exception) {
+                        Log.e("MediaPlaylistService", "Error seeking to position: ${e.message}")
+                    }
+
+                    isPlaying = true
+                    _isPlayingFlow.value = true
+                    _currentItem.value = nextItem
+                    player.start()
+                    startProgressTracking()
+                    onStateChanged?.invoke(true, nextItem)
+                }
+                mp.setOnCompletionListener {
+                    stopProgressTracking()
+                    isPlaying = false
+                    _isPlayingFlow.value = false
+                    _currentItem.value = null
+                    _currentPosition.value = 0
+                    _totalDuration.value = 0
+                    _progress.value = 0f
+                    onStateChanged?.invoke(false, nextItem)
+                    _queue.removeFirstOrNull()
+                    _queueFlow.value = _queue.toList()
+                    Log.d("MediaPlaylistService", "Item finished, queue after removal: $_queue")
+                    playNext()
+                }
+                mp.setOnErrorListener { _, _, _ ->
+                    stopProgressTracking()
+                    isPlaying = false
+                    _isPlayingFlow.value = false
+                    _currentItem.value = null
+                    _currentPosition.value = 0
+                    _totalDuration.value = 0
+                    _progress.value = 0f
+                    onStateChanged?.invoke(false, nextItem)
+                    _queue.removeFirstOrNull()
+                    _queueFlow.value = _queue.toList()
+                    Log.d("MediaPlaylistService", "Item error, queue after removal: $_queue")
+                    playNext()
+                    true
+                }
+                mp.prepareAsync()
+                mediaPlayer = mp
+            } catch (e: Exception) {
+                e.printStackTrace()
+                stopProgressTracking()
+                isPlaying = false
+                _isPlayingFlow.value = false
+                _currentItem.value = null
+                _currentPosition.value = 0
+                _totalDuration.value = 0
+                _progress.value = 0f
+                onStateChanged?.invoke(false, nextItem)
+                _queue.removeFirstOrNull()
+                _queueFlow.value = _queue.toList()
+                Log.d("MediaPlaylistService", "Item exception, queue after removal: $_queue")
+                playNext()
+            }
+        } else {
+            stopProgressTracking()
+            isPlaying = false
+            _isPlayingFlow.value = false
+            _currentItem.value = null
+            _currentPosition.value = 0
+            _totalDuration.value = 0
+            _progress.value = 0f
+            onStateChanged?.invoke(false, null)
+        }
+    }
+
     // Utility functions for time formatting
     fun getCurrentPositionFormatted(): String {
         val position = _currentPosition.value
@@ -334,6 +456,51 @@ class MediaPlaylistService(private val context: Context) {
                     Log.e("MediaPlaylistService", "Error seeking to position: ${e.message}")
                 }
             }
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        if (speed in speedOptions) {
+            _playbackSpeed.value = speed
+            currentSpeedIndex = speedOptions.indexOf(speed)
+
+            // Apply speed to current MediaPlayer if available
+            mediaPlayer?.let { player ->
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val params = PlaybackParams()
+                        params.speed = speed
+                        player.playbackParams = params
+                        if (!isPlaying) {
+                            player.pause()
+                        }
+                        Log.d("MediaPlaylistService", "Playback speed set to ${speed}x")
+                    } else {}
+                } catch (e: Exception) {
+                    Log.e("MediaPlaylistService", "Error setting playback speed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun cyclePlaybackSpeed() {
+        currentSpeedIndex = (currentSpeedIndex + 1) % speedOptions.size
+        setPlaybackSpeed(speedOptions[currentSpeedIndex])
+    }
+
+    fun getPlaybackSpeedText(): String {
+        return "${_playbackSpeed.value}x"
+    }
+
+    private fun applyCurrentSpeedToPlayer(player: MediaPlayer) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val params = PlaybackParams()
+                params.speed = _playbackSpeed.value
+                player.playbackParams = params
+            }
+        } catch (e: Exception) {
+            Log.e("MediaPlaylistService", "Error applying speed to player: ${e.message}")
         }
     }
 }

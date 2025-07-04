@@ -5,5 +5,6 @@ data class MediaItem(
     val url: String,
     val duration: Int?,
     val name: String,
-    val type: String // "peripheral" or "artifact"
+    val type: String, // "peripheral" or "artifact"
+    val imageUrl: String? = null
 )

@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.example.dnm_beacon.constants.LanguageConstants
 import com.example.dnm_beacon.services.MediaItem
+import com.example.dnm_beacon.sync.database.ArtifactLocalization
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
 
 object Func {
@@ -18,7 +19,26 @@ object Func {
                             url = audioUrl,
                             duration = peripheral.descriptionAudioDuration,
                             name = peripheral.name,
-                            type = "peripheral"
+                            type = "peripheral",
+                            imageUrl = peripheral.imgSrcList
+                    )
+            return mediaItem
+        }
+        return null
+    }
+
+    fun getMediaItemFromLocalizedArtifact(artifact: ArtifactLocalization): MediaItem? {
+        val audioUrl = artifact.descriptionAudioUrl
+
+        if (!audioUrl.isNullOrBlank()) {
+            val mediaItem =
+                    MediaItem(
+                            id = artifact.artifactId,
+                            url = audioUrl,
+                            duration = artifact.descriptionAudioDuration,
+                            name = artifact.title,
+                            type = "artifact",
+                            imageUrl = artifact.imgSrcList
                     )
             return mediaItem
         }
@@ -118,6 +138,13 @@ object Func {
             val separator = if (effectiveLocale == "ja" || effectiveLocale == "zh") "" else " "
             result.joinToString(separator)
         }
+    }
+
+    fun formatTime(milliseconds: Int): String {
+        val seconds = milliseconds / 1000
+        val minutes = seconds / 60
+        val remainingSeconds = seconds % 60
+        return "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
     }
 }
 

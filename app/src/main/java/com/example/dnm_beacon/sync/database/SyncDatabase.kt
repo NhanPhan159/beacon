@@ -111,19 +111,19 @@ data class Artifact(
                         Index(value = ["artifact_id", "language_code"], unique = true)]
 )
 data class ArtifactLocalization(
-        @PrimaryKey val id: String, // composite: "${artifactId}_${languageCode}"
-        @ColumnInfo(name = "artifact_id") val artifactId: String,
-        @ColumnInfo(name = "language_code") val languageCode: String,
-        val title: String,
-        val description: String?,
-        @ColumnInfo(name = "description_audio_url") val descriptionAudioUrl: String?,
-        @ColumnInfo(name = "description_video_url") val descriptionVideoUrl: String?,
-        @ColumnInfo(name = "description_audio_duration")
+    @PrimaryKey val id: String, // composite: "${artifactId}_${languageCode}"
+    @ColumnInfo(name = "artifact_id") val artifactId: String,
+    @ColumnInfo(name = "language_code") val languageCode: String,
+    @ColumnInfo(name = "title") val title: String,
+    @ColumnInfo(name = "description") val description: String?,
+    @ColumnInfo(name = "description_audio_url") val descriptionAudioUrl: String?,
+    @ColumnInfo(name = "description_video_url") val descriptionVideoUrl: String?,
+    @ColumnInfo(name = "description_audio_duration")
         val descriptionAudioDuration: Int?, // in seconds
-        @ColumnInfo(name = "thumbnail_src") val thumbnailSrc: String = "",
-        @ColumnInfo(name = "img_src_list") val imgSrcList: String = "", // JSON string
-        @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
-        @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "thumbnail_src") val thumbnailSrc: String = "",
+    @ColumnInfo(name = "img_src_list") val imgSrcList: String = "", // JSON string
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "sections")

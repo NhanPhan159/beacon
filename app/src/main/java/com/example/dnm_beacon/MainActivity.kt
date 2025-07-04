@@ -19,6 +19,7 @@ import com.example.dnm_beacon.beacon.DnmBeaconManager
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.config.ApiConstants
 import com.example.dnm_beacon.ui.screens.MainNavScreen
+import com.example.dnm_beacon.ui.theme.MyAppTheme
 import com.example.dnm_beacon.session.SessionManager
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.theme.MyAppTheme

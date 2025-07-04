@@ -166,7 +166,7 @@ val MyTypography =
                                 fontSize = 12.sp, // Button 3
                                 lineHeight = 18.sp, // 1.5 ratio converted to sp
                                 letterSpacing = 0.sp
-                        )
+                        ),
         )
 
 // Keep the old Typography for backward compatibility
