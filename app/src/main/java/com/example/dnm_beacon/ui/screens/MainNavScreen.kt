@@ -47,6 +47,7 @@ import com.example.dnm_beacon.assistant.viewmodel.AssistantViewModel
 import com.example.dnm_beacon.beacon.DnmBeaconManager
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.services.MediaPlaylistService
+import com.example.dnm_beacon.session.SessionManager
 import com.example.dnm_beacon.state.rememberLanguageCode
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
@@ -57,15 +58,14 @@ import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.DevUtils
 import com.example.dnm_beacon.utils.Func
-import com.example.dnm_beacon.session.SessionManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.delay
 
 // Import the PeripheralDetailScreen that's defined in the same package
 // Since it's in the same package, it should be accessible
-val isSyncFile = false // Set to false to disable file syncing
+val isSyncFile = true // Set to false to disable file syncing
 
 /**
  * Mode-based beacon interaction behavior:

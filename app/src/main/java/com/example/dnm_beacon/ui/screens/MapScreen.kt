@@ -99,47 +99,56 @@ fun MapScreen(
 
         LaunchedEffect(currentBeaconId, langCode) {
                 currentBeaconId?.let { beaconId ->
-                    scope.launch(Dispatchers.IO) {
-                        try {
-                            // Small delay to ensure navigation completes first
-                            delay(50)
+                        scope.launch(Dispatchers.IO) {
+                                try {
+                                        // Small delay to ensure navigation completes first
+                                        delay(50)
 
-                            val beacon = syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
+                                        val beacon =
+                                                syncViewModel.getLocalizedPeripheralById(
+                                                        beaconId,
+                                                        langCode
+                                                )
 
-                            // Update UI on main thread
-                            withContext(Dispatchers.Main) {
-                                currentBeacon = beacon
-                                Log.d("MapScreen", "Background: Loaded beacon data for $beaconId")
-                            }
-                        } catch (e: Exception) {
-                            Log.e("MapScreen", "Background error loading beacon data: ${e.message}")
-                            withContext(Dispatchers.Main) {
-                                currentBeacon = null
-                            }
+                                        // Update UI on main thread
+                                        withContext(Dispatchers.Main) {
+                                                currentBeacon = beacon
+                                                Log.d(
+                                                        "MapScreen",
+                                                        "Background: Loaded beacon data for $beaconId"
+                                                )
+                                        }
+                                } catch (e: Exception) {
+                                        Log.e(
+                                                "MapScreen",
+                                                "Background error loading beacon data: ${e.message}"
+                                        )
+                                        withContext(Dispatchers.Main) { currentBeacon = null }
+                                }
                         }
-                    }
-                } ?: run {
-                    currentBeacon = null
                 }
+                        ?: run { currentBeacon = null }
         }
 
         LaunchedEffect(currentBeacon) {
                 currentBeacon?.let { beacon ->
-                    scope.launch {
-                        delay(100)
-                        contentType = BottomSheetContent.DETAIL
-                        focusBeacon = beacon
-                    }
+                        scope.launch {
+                                delay(100)
+                                contentType = BottomSheetContent.DETAIL
+                                focusBeacon = beacon
+                        }
                 }
         }
 
         LaunchedEffect(currentItemAudio, langCode) {
                 currentItemAudio?.let { itemAudio ->
                         scope.launch {
-                                val localizedItem = syncViewModel.getLocalizedPeripheralById(itemAudio.id, langCode)
-                                localizedItem?.let {item ->
-                                        currentAudioBeacon = item
-                                }
+                                val localizedItem =
+                                        syncViewModel.getLocalizedPeripheralById(
+                                                itemAudio.id,
+                                                langCode
+                                        )
+                                localizedItem?.let { item -> currentAudioBeacon = item }
                         }
                 }
         }
@@ -225,12 +234,12 @@ fun MapScreen(
 
                         // Center animated toggle switch between auto and explore modes
                         val toggleAnimation by
-                        animateFloatAsState(
-                                targetValue =
-                                        if (currentAppMode == AppMode.AUTO) 0f else 1f,
-                                animationSpec = tween(durationMillis = 300),
-                                label = "toggle_animation"
-                        )
+                                animateFloatAsState(
+                                        targetValue =
+                                                if (currentAppMode == AppMode.AUTO) 0f else 1f,
+                                        animationSpec = tween(durationMillis = 300),
+                                        label = "toggle_animation"
+                                )
 
                         Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -246,11 +255,11 @@ fun MapScreen(
                                                 color = Primary500,
                                                 modifier =
                                                         Modifier.height(32.dp)
-                                                                .width(76.dp)
+                                                                .width(96.dp)
                                                                 .offset(
                                                                         x =
                                                                                 (toggleAnimation *
-                                                                                                76)
+                                                                                                56)
                                                                                         .dp
                                                                 )
                                         ) {}
@@ -262,7 +271,7 @@ fun MapScreen(
                                         ) {
                                                 Box(
                                                         modifier =
-                                                                Modifier.weight(1f)
+                                                                Modifier.weight(if (currentAppMode == AppMode.AUTO) 3f else 2f)
                                                                         .height(32.dp)
                                                                         .clickable {
                                                                                 if (currentAppMode !=
@@ -278,18 +287,23 @@ fun MapScreen(
                                                 ) {
                                                         if (currentAppMode == AppMode.AUTO) {
                                                                 Text(
-                                                                        text = stringResource( "auto_mode_short" ),
-                                                                        color = if (currentAppMode == AppMode.AUTO ) Color.White else Primary500,
+                                                                        text =
+                                                                                stringResource(
+                                                                                        "auto_mode_short"
+                                                                                ),
+                                                                        color =
+                                                                                if (currentAppMode ==
+                                                                                                AppMode.AUTO
+                                                                                )
+                                                                                        Color.White
+                                                                                else Primary500,
                                                                         style =
                                                                                 MaterialTheme
                                                                                         .typography
                                                                                         .labelSmall
-                                                                        )
+                                                                )
                                                         } else {
                                                                 Icon(
-                                                                        //
-                                                                        //
-                                                                        // Icons.Default.Search,
                                                                         painter =
                                                                                 painterResource(
                                                                                         R.drawable
@@ -310,7 +324,7 @@ fun MapScreen(
 
                                                 Box(
                                                         modifier =
-                                                                Modifier.weight(1f)
+                                                                Modifier.weight(if (currentAppMode == AppMode.AUTO) 2f else 3f)
                                                                         .height(32.dp)
                                                                         .clickable {
                                                                                 if (currentAppMode !=
@@ -340,18 +354,9 @@ fun MapScreen(
                                                                                 MaterialTheme
                                                                                         .typography
                                                                                         .labelSmall
-                                                                        //
-                                                                        //          fontWeight =
-                                                                        // FontWeight.Medium,
-                                                                        //
-                                                                        //          fontSize = 12.sp
-                                                                        )
+                                                                )
                                                         } else {
-
                                                                 Icon(
-                                                                        //
-                                                                        //
-                                                                        // Icons.Default.Search,
                                                                         painter =
                                                                                 painterResource(
                                                                                         R.drawable
@@ -377,10 +382,6 @@ fun MapScreen(
 
                         // Right star button
                         Surface() {
-                                //                Box(contentAlignment = Alignment.Center) {
-                                //                    Text("★", color = Color.White, fontSize =
-                                // 24.sp)
-                                //                }
                                 LanguageSelector(showArrow = false)
                         }
                 }
@@ -453,9 +454,7 @@ fun MapScreen(
                         }
                 }
 
-
                 // DEMO: BackAudioButton below top controls
-
 
                 // Conditionally show bottom sheet or floating beacon detail card
                 Box(modifier = Modifier.align(Alignment.BottomCenter)) {
@@ -469,7 +468,8 @@ fun MapScreen(
                                                 Modifier.align(Alignment.BottomCenter)
                                                         .padding(
                                                                 bottom = 104.dp
-                                                        ), // 88dp for floating nav (64dp height + 24dp padding) +  24dp extra space
+                                                        ), // 88dp for floating nav (64dp height +
+                                        // 24dp padding) +  24dp extra space
                                         appMode = currentAppMode,
                                         onDismiss = {
                                                 // Reset content type when dismissed
@@ -480,7 +480,8 @@ fun MapScreen(
                                                 mapViewModel.setAppMode(appMode)
                                         },
                                         onClickBackCurrentAudio = {
-                                                // find localized peripheral by currentAudioItem.value.id
+                                                // find localized peripheral by
+                                                // currentAudioItem.value.id
                                                 contentType = BottomSheetContent.DETAIL
                                                 focusBeacon = currentAudioBeacon
                                         }
