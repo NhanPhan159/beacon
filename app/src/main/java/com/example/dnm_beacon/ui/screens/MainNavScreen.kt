@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,11 +60,14 @@ import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.DevUtils
 import com.example.dnm_beacon.utils.Func
 import com.example.dnm_beacon.session.SessionManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 // Import the PeripheralDetailScreen that's defined in the same package
 // Since it's in the same package, it should be accessible
-val isSyncFile = true // Set to false to disable file syncing
+val isSyncFile = false // Set to false to disable file syncing
 
 /**
  * Mode-based beacon interaction behavior:
@@ -95,12 +97,6 @@ private fun mappingMac(macAddress: String): String? {
 @Composable
 fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val context = LocalContext.current
-    val sheetState =
-            rememberModalBottomSheetState(
-                    skipPartiallyExpanded =
-                            false, // Always fully expand, skip the half-expanded state
-                    confirmValueChange = { false } // Prevent dismiss by drag
-            )
     var isSheetVisible by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
     var showSyncScreen by remember { mutableStateOf(false) }
@@ -113,7 +109,17 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     // Set context for session logging in MapViewModel
     LaunchedEffect(Unit) {
         mapViewModel.setContext(context)
+        
+        // Preload essential data in background without blocking navigation
+        launch(Dispatchers.IO) {
+            try {
+                syncViewModel.preloadEssentialData()
+            } catch (e: Exception) {
+                Log.e("MainNavScreen", "Error preloading essential data", e)
+            }
+        }
     }
+    
     val scope = rememberCoroutineScope()
     val langCode = rememberLanguageCode()
 
@@ -121,9 +127,6 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     var currentBeacons by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
     var rawBeaconResults by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
     var allLocalizedPeripherals by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
-
-    // Track last visited beacon for AI assistant
-    var lastVisitedBeaconId by remember { mutableStateOf<String?>(null) }
 
     val navItems = listOf("home", "map", "guide")
 
@@ -138,143 +141,107 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     beaconManager?.let { manager ->
         LaunchedEffect(manager) {
             manager.beaconsLiveData.observeForever { beacons ->
-                // Log.d("MainNavScreen", "Beacons updated in UI: ${beacons.size} beacons")
-                // beacons.forEach { beacon ->
-                //     Log.d("MainNavScreen", "UI Beacon: ID=${beacon.id}, Name=${beacon.name}, RSSI=${beacon.rssi}, Distance=${beacon.distance}m")
-                // }
                 rawBeaconResults = beacons
             }
         }
     }
 
-    // Fetch all localized peripherals when language changes
     LaunchedEffect(langCode) {
-        try {
-            allLocalizedPeripherals = syncViewModel.getAllLocalizedPeripherals(langCode)
-        } catch (e: Exception) {
-            Log.e("MainNavScreen", "Error fetching allLocalizedPeripherals: ${e.message}")
-            allLocalizedPeripherals = emptyList()
+        scope.launch(Dispatchers.IO) {
+            try {
+                val localizedPeripherals = syncViewModel.getAllLocalizedPeripherals(langCode)
+
+                withContext(Dispatchers.Main) {
+                    allLocalizedPeripherals = localizedPeripherals
+                    Log.d("MainNavScreen", "Background: Loaded ${localizedPeripherals.size} localized peripherals")
+                }
+            } catch (e: Exception) {
+                Log.e("MainNavScreen", "Background error fetching allLocalizedPeripherals: ${e.message}")
+            }
         }
     }
 
-    // Fetch localized peripheral data when beacons change or language changes
-    LaunchedEffect(rawBeaconResults, allLocalizedPeripherals) {
-        if (rawBeaconResults.isNotEmpty()) {
+    LaunchedEffect(rawBeaconResults, langCode) {
+        scope.launch(Dispatchers.IO) {
             try {
-                // Match beacons with localized peripherals by MAC address
-                val matchedLocalizations = mutableListOf<PeripheralLocalization>()
+                delay(50)
 
-                rawBeaconResults.forEach { beacon ->
-                    //                    val simulatedBeaconId =
-                    // getSimulatedBeaconId(beacon.macAddress)
-                    val beaconMac = mappingMac(beacon.macAddress)
+                val localizedBeacons = mutableListOf<PeripheralLocalization>()
 
-                    // Find matching peripheral by MAC address
-                    val matchingPeripheral =
-                            allLocalizedPeripherals.find {
-                                it.macAddress.equals(beaconMac, ignoreCase = true)
-                            }
-
-                    if (matchingPeripheral != null) {
-                        matchedLocalizations.add(matchingPeripheral)
-                    } else {
-                        // Log.d("MainNavScreen", "No matching peripheral found for beacon: ${beacon.macAddress}")
+                for (rawBeacon in rawBeaconResults) {
+                    try {
+                        val mappedMac = mappingMac(rawBeacon.id) ?: rawBeacon.id
+                        val peripheral = syncViewModel.getPeripheralByMac(mappedMac)
+                        
+                        if (peripheral != null) {
+                            val localizedPeripheral = syncViewModel.getLocalizedPeripheralById(peripheral.id, langCode)
+                            localizedPeripheral?.let { localizedBeacons.add(it) }
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainNavScreen", "Background error processing beacon ${rawBeacon.id}: ${e.message}")
                     }
                 }
-
-                currentBeacons = matchedLocalizations
+                
+                // Update on main thread
+                withContext(Dispatchers.Main) {
+                    currentBeacons = localizedBeacons
+                    Log.d("MainNavScreen", "Background: Processed ${localizedBeacons.size} localized beacons")
+                }
             } catch (e: Exception) {
-                Log.e("MainNavScreen", "Error matching localized peripherals: ${e.message}")
-                e.printStackTrace()
+                Log.e("MainNavScreen", "Background error processing beacons: ${e.message}")
             }
-        } else {
-            currentBeacons = emptyList()
         }
     }
 
-    // Logic to set top beacon as currentBeaconId when beacons change
     LaunchedEffect(currentBeacons) {
-        if (currentBeacons.isNotEmpty()) {
-            // Get the first beacon (highest RSSI) from raw results
-            val beacon = currentBeacons.firstOrNull()
-
-            if (beacon != null && topBeacon?.id !== beacon.id) {
-                topBeacon = beacon
-                assistantViewModel.fetchSuggestionsForBeacon(beacon.id, beacon.macAddress)
-                
-                // Log peripheral visit for session logging
-                SessionManager.logPeripheralVisit(context, beacon.macAddress)
-                
-                DevUtils.logI(
-                        "MainNavScreen",
-                        "Top beacon updated: ${beacon.intId} (${beacon.macAddress})"
-                )
-            }
-        } else {
-            // Clear current beacon if no beacons are found
-            Log.d("MainNavScreen", "No beacons found, clearing current beacon ID")
-            mapViewModel.setCurrentBeaconId(null)
-            assistantViewModel.clearCurrentBeacon()
-        }
-    }
-
-    LaunchedEffect(topBeacon) {
-        topBeacon?.let { beacon ->
+        scope.launch(Dispatchers.Default) {
             try {
-                val beaconIdToSet = beacon.peripheralId
+                if (currentBeacons.isNotEmpty()) {
+                    val beacon = currentBeacons.firstOrNull()
 
-                // Only update beacon and play audio in AUTO mode
-                if (mapViewModel.appMode.value == AppMode.AUTO) {
-                    DevUtils.logI(
-                            "MainNavScreen",
-                            "AUTO mode: Setting current beacon ID: ${beacon.intId}"
-                    )
-                    mapViewModel.setCurrentBeaconId(beaconIdToSet)
-
-                    // Add audio to playlist if available
-                    Func.getMediaItemFromLocalizedPeripheral(beacon)?.let { mediaItem ->
-                        playlistService.addToQueue(mediaItem)
-                    }
-                            ?: run {
-                                DevUtils.logW(
-                                        "MainNavScreen",
-                                        "No media item found for beacon: ${beacon.intId}"
-                                )
+                    if (beacon != null && topBeacon?.id !== beacon.id) {
+                        // Update UI immediately
+                        withContext(Dispatchers.Main) {
+                            topBeacon = beacon
+                        }
+                        
+                        // Process in background
+                        assistantViewModel.fetchSuggestionsForBeacon(beacon.id, beacon.macAddress)
+                        SessionManager.logPeripheralVisit(context, beacon.macAddress)
+                        
+                        DevUtils.logI("MainNavScreen", "Background: Top beacon updated: ${beacon.intId} (${beacon.macAddress})")
+                        
+                        // Handle beacon floor switching for AUTO mode
+                        if (mapViewModel.appMode.value == AppMode.AUTO) {
+                            val beaconIdToSet = beacon.id
+                            mapViewModel.setCurrentBeaconId(beaconIdToSet)
+                            
+                            try {
+                                val beaconFloor = syncViewModel.getFloorForPeripheral(beaconIdToSet)
+                                
+                                // Update UI on main thread
+                                withContext(Dispatchers.Main) {
+                                    if (beaconFloor != null) {
+                                        DevUtils.logI("MainNavScreen", "Background: Auto-switching to floor $beaconFloor for beacon ${beacon.intId}")
+                                        mapViewModel.switchToFloorByNumber(beaconFloor)
+                                    }
+                                    mapViewModel.moveToBeacon(beacon.x, beacon.y, 20.0)
+                                }
+                            } catch (e: Exception) {
+                                DevUtils.logE("MainNavScreen", "Background error getting floor for beacon ${beacon.intId}: ${e.message}")
                             }
-
-                    // Auto-switch to beacon's floor in AUTO mode
-                    scope.launch {
-                        try {
-                            val beaconFloor = syncViewModel.getFloorForPeripheral(beaconIdToSet)
-                            if (beaconFloor != null) {
-                                DevUtils.logI(
-                                        "MainNavScreen",
-                                        "AUTO mode: Auto-switching to floor $beaconFloor for beacon ${beacon.intId}"
-                                )
-                                mapViewModel.switchToFloorByNumber(beaconFloor)
-                            } else {
-                                DevUtils.logW(
-                                        "MainNavScreen",
-                                        "Could not determine floor for beacon ${beacon.intId}"
-                                )
-                            }
-
-                            mapViewModel.moveToBeacon(beacon.x, beacon.y, 20.0)
-                        } catch (e: Exception) {
-                            DevUtils.logE(
-                                    "MainNavScreen",
-                                    "Error getting floor for beacon ${beacon.intId}: ${e.message}"
-                            )
                         }
                     }
                 } else {
-                    DevUtils.logI(
-                            "MainNavScreen",
-                            "DISCOVERY mode: Top beacon changed but not updating automatically: ${beacon.intId}"
-                    )
+                    // Clear current beacon if no beacons are found
+                    withContext(Dispatchers.Main) {
+                        Log.d("MainNavScreen", "Background: No beacons found, clearing current beacon ID")
+                        mapViewModel.setCurrentBeaconId(null)
+                        assistantViewModel.clearCurrentBeacon()
+                    }
                 }
             } catch (e: Exception) {
-                DevUtils.logE("MainNavScreen", "Error processing top beacon: ${e.message}")
+                DevUtils.logE("MainNavScreen", "Background error processing top beacon: ${e.message}")
             }
         }
     }

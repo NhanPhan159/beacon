@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.components
 
+import android.util.Log
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +17,8 @@ import com.example.dnm_beacon.sync.database.Route
 import com.example.dnm_beacon.models.TourRoute
 import com.example.dnm_beacon.ui.theme.delaGothicOneFamily
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -25,16 +28,31 @@ fun RouteSelectionView(
     onShowSync: () -> Unit = {}
 ) {
     var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(syncViewModel) {
-        isLoading = true
-        try {
-            routes = withContext(Dispatchers.IO) {
-                syncViewModel.getAllRoutes()
+        scope.launch(Dispatchers.IO) {
+            try {
+                delay(100)
+                
+                withContext(Dispatchers.Main) {
+                    isLoading = true
+                }
+                
+                val loadedRoutes = syncViewModel.getAllRoutes()
+                
+                withContext(Dispatchers.Main) {
+                    routes = loadedRoutes
+                    isLoading = false
+                    Log.d("RouteSelectionView", "Background: Loaded ${loadedRoutes.size} routes")
+                }
+            } catch (e: Exception) {
+                Log.e("RouteSelectionView", "Background error loading routes: ${e.message}")
+                withContext(Dispatchers.Main) {
+                    isLoading = false
+                }
             }
-        } finally {
-            isLoading = false
         }
     }
 
