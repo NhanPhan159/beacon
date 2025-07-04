@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +67,7 @@ import kotlinx.coroutines.delay
 
 // Import the PeripheralDetailScreen that's defined in the same package
 // Since it's in the same package, it should be accessible
-val isSyncFile = true // Set to false to disable file syncing
+val isSyncFile = false // Set to false to disable file syncing
 
 /**
  * Mode-based beacon interaction behavior:

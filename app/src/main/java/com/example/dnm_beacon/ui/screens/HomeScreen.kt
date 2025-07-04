@@ -41,6 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.dnm_beacon.sync.database.Section
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.*
+import androidx.compose.animation.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 
 // Data class to combine section info with localized data
 private data class LocalizedSectionData(
@@ -66,9 +70,10 @@ fun HomeScreen(
     var isSecretModalVisible by remember { mutableStateOf(false) }
     var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
     var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) } // Start as not loading for immediate display
+    var isLoading by remember { mutableStateOf(true) } // Start as loading to show skeletons first
+    var showContent by remember { mutableStateOf(false) } // Control fade-in animation
     val langCode = rememberLanguageCode()
-    
+
     // Create SessionViewModel for session logging
     val sessionViewModel = remember { SessionViewModel(context) }
     val scope = rememberCoroutineScope()
@@ -78,12 +83,7 @@ fun HomeScreen(
             try {
                 // Small delay to ensure navigation animation completes
                 delay(100)
-                
-                // Update loading state
-                withContext(Dispatchers.Main) {
-                    isLoading = true
-                }
-                
+
                 val allSections = syncViewModel.getAllSections()
 
                 allSections.forEach { section ->
@@ -111,12 +111,15 @@ fun HomeScreen(
                         }
                     }
                 }
-                
+
                 // Update UI on main thread
                 withContext(Dispatchers.Main) {
                     sections = allSections
                     localizedSections = localizedSectionsList
                     isLoading = false
+                    // Trigger fade-in animation after a short delay
+                    delay(300)
+                    showContent = true
                     println("HomeScreen: Background loaded ${localizedSectionsList.size} localized sections for language $langCode")
                 }
 
@@ -135,16 +138,20 @@ fun HomeScreen(
                             imageUrl = section.img
                         )
                     }
-                    
+
                     // Update UI on main thread
                     withContext(Dispatchers.Main) {
                         localizedSections = fallbackSections
                         isLoading = false
+                        // Trigger fade-in animation after a short delay
+                        delay(300)
+                        showContent = true
                     }
                 } catch (fallbackError: Exception) {
                     println("HomeScreen: Fallback error: ${fallbackError.message}")
                     withContext(Dispatchers.Main) {
                         isLoading = false
+                        showContent = true
                     }
                 }
             }
@@ -289,59 +296,71 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
 
                 // Display sections from database
-                if (isLoading) {
-                    Card(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(140.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
+                if (isLoading || !showContent) {
+                    // Show skeleton while loading or until content is ready to show
+                    AnimatedVisibility(
+                        visible = true,
+                        exit = fadeOut(animationSpec = tween(300))
                     ) {
-                        Box(
-                            Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(color = Color(0xFFFFA726))
-                        }
-                    }
-                } else if (localizedSections.isEmpty()) {
-                    Card(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(140.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
-                    ) {
-                        Box(
-                            Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    stringResource("no_data"),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.Gray
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    stringResource("please_sync"),
-                                    fontSize = 12.sp,
-                                    color = Color.Gray
-                                )
+                            repeat(2) {
+                                SectionCardSkeleton()
                             }
                         }
                     }
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        localizedSections.forEach { localizedSection ->
-                            LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
+                }
+                    // Show real content when ready
+                    if (localizedSections.isEmpty()) {
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(animationSpec = tween(600))
+                        ) {
+                            Card(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(140.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
+                            ) {
+                                Box(
+                                    Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            stringResource("no_data"),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color.Gray
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            stringResource("please_sync"),
+                                            fontSize = 12.sp,
+                                            color = Color.Gray
+                                        )
+                                    }
+                                }
+                            }
                         }
+                    } else {
+                        AnimatedVisibility(
+                            visible = showContent,
+                            enter = fadeIn(animationSpec = tween(800))
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                localizedSections.forEach { localizedSection ->
+                                    LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(100.dp)) // For bottom tab navigator
                     }
                 }
-                Spacer(Modifier.height(100.dp)) // For bottom tab navigator
             }
         }
 
@@ -369,7 +388,7 @@ fun HomeScreen(
             }
         )
     }
-}
+
 
 @Composable
 private fun VietnameseVariantSelector() {
@@ -545,6 +564,98 @@ private fun LocalizedSectionCard(
                     .align(Alignment.BottomEnd)
                     .padding(12.dp)
                     .size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionCardSkeleton() {
+    // Smooth shimmer animation
+    val infiniteTransition = rememberInfiniteTransition(label = "section_shimmer")
+    val shimmerProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "section_shimmer_progress"
+    )
+
+    val shimmerColors = listOf(
+        Color(0xFFE0E0E0),
+        Color(0xFFF0F0F0),
+        Color(0xFFE0E0E0)
+    )
+
+    val brush = Brush.linearGradient(
+        colors = shimmerColors,
+        start = Offset(shimmerProgress * 300f - 100f, 0f),
+        end = Offset(shimmerProgress * 300f + 100f, 100f)
+    )
+
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .height(120.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            // Skeleton background
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(brush)
+            )
+
+            // Content overlay skeleton
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+            ) {
+                // Skeleton title
+                Box(
+                    Modifier
+                        .width(120.dp)
+                        .height(16.dp)
+                        .background(brush, RoundedCornerShape(8.dp))
+                )
+                Spacer(Modifier.height(4.dp))
+                // Skeleton description
+                Box(
+                    Modifier
+                        .width(80.dp)
+                        .height(12.dp)
+                        .background(brush, RoundedCornerShape(6.dp))
+                )
+            }
+
+            // Skeleton floor indicator
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .background(brush, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Box(
+                    Modifier
+                        .width(20.dp)
+                        .height(12.dp)
+                        .background(brush, RoundedCornerShape(4.dp))
+                )
+            }
+
+            // Skeleton arrow icon
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .size(20.dp)
+                    .background(brush, RoundedCornerShape(10.dp))
             )
         }
     }
