@@ -30,10 +30,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,7 @@ import com.example.dnm_beacon.ui.theme.Primary500
 import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,19 +72,23 @@ fun MapScreen(
         playlistService: MediaPlaylistService,
         onNavigateToPeripheralDetail: (PeripheralLocalization) -> Unit = {}
 ) {
+        val scope = rememberCoroutineScope()
+
         val configuration = LocalConfiguration.current
         val screenHeight = configuration.screenHeightDp
 
         var currentSnapPoint by remember { mutableStateOf(BottomSheetSnapPoint.MEDIUM) }
-        var contentType by remember { mutableStateOf(BottomSheetContent.STORY_LIST) }
+        var contentType by remember { mutableStateOf(BottomSheetContent.DETAIL) }
         val currentFloor by mapViewModel.currentFloor
         val currentAppMode by mapViewModel.appMode
         val langCode = rememberLanguageCode()
 
         val currentBeaconId by remember { derivedStateOf { mapViewModel.currentBeaconId.value } }
+        val currentItemAudio by playlistService.currentItem.collectAsState()
 
         // State to store current beacon based on mapViewModel.currentBeaconId
         var currentBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+        var currentAudioBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
         var focusBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
 
         LaunchedEffect(Unit) { mapViewModel.setMapMode(MapMode.NORMAL) }
@@ -101,6 +108,17 @@ fun MapScreen(
                 currentBeacon?.let { beacon ->
                         contentType = BottomSheetContent.DETAIL
                         focusBeacon = beacon
+                }
+        }
+
+        LaunchedEffect(currentItemAudio, langCode) {
+                currentItemAudio?.let { itemAudio ->
+                        scope.launch {
+                                val localizedItem = syncViewModel.getLocalizedPeripheralById(itemAudio.id, langCode)
+                                localizedItem?.let {item ->
+                                        currentAudioBeacon = item
+                                }
+                        }
                 }
         }
 
@@ -238,25 +256,12 @@ fun MapScreen(
                                                 ) {
                                                         if (currentAppMode == AppMode.AUTO) {
                                                                 Text(
-                                                                        text =
-                                                                                stringResource(
-                                                                                        "auto_mode_short"
-                                                                                ),
-                                                                        color =
-                                                                                if (currentAppMode ==
-                                                                                                AppMode.AUTO
-                                                                                )
-                                                                                        Color.White
-                                                                                else Primary500,
+                                                                        text = stringResource( "auto_mode_short" ),
+                                                                        color = if (currentAppMode == AppMode.AUTO ) Color.White else Primary500,
                                                                         style =
                                                                                 MaterialTheme
                                                                                         .typography
                                                                                         .labelSmall
-                                                                        //
-                                                                        //          fontWeight =
-                                                                        // FontWeight.Medium,
-                                                                        //
-                                                                        //          fontSize = 12.sp
                                                                         )
                                                         } else {
                                                                 Icon(
@@ -426,6 +431,10 @@ fun MapScreen(
                         }
                 }
 
+
+                // DEMO: BackAudioButton below top controls
+
+
                 // Conditionally show bottom sheet or floating beacon detail card
                 Box(modifier = Modifier.align(Alignment.BottomCenter)) {
                         if (contentType == BottomSheetContent.DETAIL) {
@@ -438,9 +447,7 @@ fun MapScreen(
                                                 Modifier.align(Alignment.BottomCenter)
                                                         .padding(
                                                                 bottom = 104.dp
-                                                        ), // 88dp for floating nav (64dp height +
-                                        // 24dp padding) +
-                                        // 24dp extra space
+                                                        ), // 88dp for floating nav (64dp height + 24dp padding) +  24dp extra space
                                         appMode = currentAppMode,
                                         onDismiss = {
                                                 // Reset content type when dismissed
@@ -449,6 +456,11 @@ fun MapScreen(
                                         onNavigateToPeripheralDetail = onNavigateToPeripheralDetail,
                                         onAppModeChange = { appMode ->
                                                 mapViewModel.setAppMode(appMode)
+                                        },
+                                        onClickBackCurrentAudio = {
+                                                // find localized peripheral by currentAudioItem.value.id
+                                                contentType = BottomSheetContent.DETAIL
+                                                focusBeacon = currentAudioBeacon
                                         }
                                 )
                         } else {

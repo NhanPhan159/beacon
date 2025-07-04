@@ -294,6 +294,18 @@ object Strings {
             "es" to "Detalles",
             "th" to "รายละเอียด"
         ),
+
+        "back_to_current_audio" to mapOf(
+            "vi" to "Quay về Audio đang phát",
+            "en" to "Back to Current Audio",
+            "ja" to "現在のオーディオに戻る",
+            "ko" to "현재 오디오로 돌아가기",
+            "zh" to "返回当前音频",
+            "fr" to "Retour à l'audio en cours",
+            "de" to "Zurück zum aktuellen Audio",
+            "es" to "Volver al audio actual",
+            "th" to "กลับไปที่เสียงปัจจุบัน"
+        ),
     )
 
     fun get(key: String, languageCode: String): String {

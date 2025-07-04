@@ -192,6 +192,7 @@ fun StoryListBottomSheet(
                     statusWaiting
             ) {
                 queue.mapIndexed { idx, item ->
+
                     val isCurrentlyPlaying =
                             currentItem?.id == item.id &&
                                     currentItem?.url == item.url &&

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.isPopupLayout
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.dnm_beacon.R
@@ -61,7 +63,8 @@ fun BeaconDetailFloatingCard(
         appMode: AppMode,
         onAppModeChange: (AppMode) -> Unit,
         onDismiss: () -> Unit = {},
-        onNavigateToPeripheralDetail: (PeripheralLocalization) -> Unit = {}
+        onNavigateToPeripheralDetail: (PeripheralLocalization) -> Unit = {},
+        onClickBackCurrentAudio: () -> Unit
 ) {
         val context = LocalContext.current
 
@@ -74,240 +77,274 @@ fun BeaconDetailFloatingCard(
         val isServicePlaying by playlistService.isPlayingFlow.collectAsState()
         val playbackSpeed by playlistService.playbackSpeed.collectAsState()
 
-        DevUtils.logI("BeaconDetailFloatingCard", "Current Item: $beacon")
-
         beacon?.let { beaconData ->
-                Card(
-                        modifier =
-                                modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
-                                        .clickable {
+                Box(
+                        modifier = modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                ) {
+                        val isCurrentlyPlaying =
+                                currentItem?.let { current ->
+                                        val mediaItem =
+                                                Func.getMediaItemFromLocalizedPeripheral(
+                                                        beaconData
+                                                )
+                                        current.id == mediaItem?.id && isServicePlaying
+                                } == true
+
+                        Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                                if(!isCurrentlyPlaying && isServicePlaying) {
+                                        BackAudioButton(
+                                                onClick = onClickBackCurrentAudio
+                                        )
+                                }
+
+                                Card(
+                                        modifier = Modifier.clickable {
                                                 onNavigateToPeripheralDetail(beaconData)
                                         },
-                        shape = RoundedCornerShape(24.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                                // Header image
-                                AsyncImage(
-                                        model =
-                                                ImageRequest.Builder(context)
-                                                        .data(
-                                                                if (beaconData.imgSrcList
-                                                                                .isNotBlank()
-                                                                )
-                                                                        beaconData.imgSrcList
-                                                                else null
-                                                        )
-                                                        .crossfade(true)
-                                                        .build(),
-                                        contentDescription = beaconData.name,
-                                        modifier =
-                                                Modifier
-                                                        .fillMaxWidth()
-                                                        .height(140.dp)
-                                                        .clip(
-                                                                RoundedCornerShape(
-                                                                        topStart = 16.dp,
-                                                                        topEnd = 16.dp
-                                                                )
-                                                        )
-                                                        .background(Color(0xFFF5F5F5)),
-                                        contentScale = ContentScale.Crop
-                                )
-
-                                // Content section
-                                Column(
-                                        modifier =
-                                                Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(vertical = 8.dp)
-                                                        .padding(horizontal = 16.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        shape = RoundedCornerShape(24.dp),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Color.White)
                                 ) {
-                                        // Title
-                                        Text(
-                                                text = "${beaconData.intId}.${beaconData.name}",
-                                                style = MaterialTheme.typography.titleSmall
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        // Location with pin icon
-                                        if (beaconData.sectionName.isNotBlank()) {
-                                                Row(
-                                                        verticalAlignment =
-                                                                Alignment.CenterVertically
-                                                ) {
-                                                        Icon(
-                                                                imageVector =
-                                                                        Icons.Default.LocationOn,
-                                                                contentDescription =
-                                                                        "Location Icon",
-                                                                tint = Color(0xFFFFA726),
-                                                                modifier = Modifier.size(14.dp)
-                                                        )
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text(
-                                                                text = beaconData.sectionName,
-                                                                style =
-                                                                        MaterialTheme.typography
-                                                                                .bodySmall,
-                                                                color = SlateBlue500
-                                                                //
-                                                                //  fontSize = 14.sp,
-                                                                //
-                                                                //  color = Color(0xFF666666),
-                                                                )
-                                                }
-                                        }
 
-                                        //                    Spacer(modifier = Modifier.size(4.dp))
-
-                                        // Audio controls section - all in one row
-                                        Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                                // Time display
-                                                val formattedCurrentTime =
-                                                        formatTime(currentPosition)
-                                                val formattedTotalTime = formatTime(totalDuration)
-
-                                                Text(
-                                                        text =
-                                                                "$formattedCurrentTime / $formattedTotalTime",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = SlateBlue400
-                                                )
-
-                                                // Progress bar
-
-                                                val isCurrentlyPlaying =
-                                                        currentItem?.let { current ->
-                                                                val mediaItem =
-                                                                        Func.getMediaItemFromLocalizedPeripheral(
-                                                                                beaconData
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                                // Header image
+                                                AsyncImage(
+                                                        model =
+                                                                ImageRequest.Builder(context)
+                                                                        .data(
+                                                                                if (beaconData.imgSrcList
+                                                                                                .isNotBlank()
+                                                                                )
+                                                                                        beaconData.imgSrcList
+                                                                                else null
                                                                         )
-                                                                current.id == mediaItem?.id && isServicePlaying
-                                                        } == true
-                                                val progress =
-                                                        if(!isCurrentlyPlaying) {
-                                                                0f
-                                                        } else if (totalDuration > 0) {
-                                                                (currentPosition.toFloat() /
-                                                                        totalDuration
-                                                                                .toFloat())
-                                                                        .coerceIn(0f, 1f)
-                                                        } else 0f
-
-                                                LinearProgressIndicator(
-                                                        progress = { progress },
+                                                                        .crossfade(true)
+                                                                        .build(),
+                                                        contentDescription = beaconData.name,
                                                         modifier =
                                                                 Modifier
-                                                                        .weight(1f)
-                                                                        .height(4.dp)
+                                                                        .fillMaxWidth()
+                                                                        .height(140.dp)
                                                                         .clip(
                                                                                 RoundedCornerShape(
-                                                                                        2.dp
+                                                                                        topStart = 16.dp,
+                                                                                        topEnd = 16.dp
                                                                                 )
-                                                                        ),
-                                                        color = Color(0xFFFFA726),
-                                                        trackColor = Color(0xFFE0E0E0),
-                                                )
-
-                                                // Play/Pause button
-                                               IconButton(
-                                                        onClick = {
-                                                                val mediaItem =
-                                                                        Func.getMediaItemFromLocalizedPeripheral(
-                                                                                beaconData
                                                                         )
-                                                                if (mediaItem != null) {
-                                                                        if(!isCurrentlyPlaying){
-                                                                                if (appMode == AppMode.AUTO) {
-                                                                                        onAppModeChange(
-                                                                                                AppMode.DISCOVERY
-                                                                                        )
-                                                                                }
-                                                                                playlistService.playImmediately(
-                                                                                        item = mediaItem,
-                                                                                )
-                                                                        } else if (currentItem?.id == mediaItem.id && isServicePlaying ) {
-                                                                                playlistService.pause()
-                                                                        } else {
-                                                                                playlistService.resume()
-                                                                        }
-                                                                }
-                                                        },
-                                                        modifier =
-                                                                Modifier
-                                                                        .width(20.dp)
-                                                                        .height(20.dp)
-                                                ) {
-
-
-                                                        Icon(
-                                                                painter =
-                                                                        if (isCurrentlyPlaying)
-                                                                                painterResource(
-                                                                                        R.drawable
-                                                                                                .pause
-                                                                                )
-                                                                        else
-                                                                                painterResource(
-                                                                                        R.drawable
-                                                                                                .play_icon
-                                                                                ),
-                                                                contentDescription =
-                                                                        if (isCurrentlyPlaying)
-                                                                                "Pause"
-                                                                        else "Play",
-                                                                tint = WoodBrown500,
-                                                                modifier = Modifier.size(16.dp)
-                                                        )
-                                                }
-
-                                                // Next button
-                                                IconButton(
-                                                        onClick = { playlistService.skipToNext() },
-                                                        modifier =
-                                                                Modifier
-                                                                        .width(20.dp)
-                                                                        .height(20.dp)
-                                                ) {
-                                                        Icon(
-                                                                painter =
-                                                                        painterResource(
-                                                                                R.drawable.skip
-                                                                        ),
-                                                                contentDescription = "Next",
-                                                                modifier = Modifier.size(16.dp),
-                                                                tint = WoodBrown500
-                                                        )
-                                                }
-
-                                                // Speed indicator
-                                                val displaySpeed =
-                                                        if (playbackSpeed == 1.0f) "1x"
-                                                        else if (playbackSpeed == 1.5f) "1.5x"
-                                                        else if (playbackSpeed == 2.0f) "2x"
-                                                        else "${playbackSpeed}x"
-                                                Text(
-                                                        text = displaySpeed,
-                                                        fontSize = 14.sp,
-                                                        color = WoodBrown500,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier =
-                                                                Modifier
-                                                                        .width(30.dp)
-                                                                        .clickable {
-                                                                                playlistService
-                                                                                        .cyclePlaybackSpeed()
-                                                                        },
-                                                        textAlign = TextAlign.Center
+                                                                        .background(Color(0xFFF5F5F5)),
+                                                        contentScale = ContentScale.Crop
                                                 )
+
+                                                // Content section
+                                                Column(
+                                                        modifier =
+                                                                Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(vertical = 8.dp)
+                                                                        .padding(horizontal = 16.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                ) {
+                                                        // Title
+                                                        Text(
+                                                                text = "${beaconData.intId}.${beaconData.name}",
+                                                                style = MaterialTheme.typography.titleSmall
+                                                        )
+                                                        Spacer(modifier = Modifier.height(4.dp))
+                                                        // Location with pin icon
+                                                        if (beaconData.sectionName.isNotBlank()) {
+                                                                Row(
+                                                                        verticalAlignment =
+                                                                                Alignment.CenterVertically
+                                                                ) {
+                                                                        Icon(
+                                                                                imageVector =
+                                                                                        Icons.Default.LocationOn,
+                                                                                contentDescription =
+                                                                                        "Location Icon",
+                                                                                tint = Color(
+                                                                                        0xFFFFA726
+                                                                                ),
+                                                                                modifier = Modifier.size(
+                                                                                        14.dp
+                                                                                )
+                                                                        )
+                                                                        Spacer(
+                                                                                modifier = Modifier.width(
+                                                                                        4.dp
+                                                                                )
+                                                                        )
+                                                                        Text(
+                                                                                text = beaconData.sectionName,
+                                                                                style =
+                                                                                        MaterialTheme.typography
+                                                                                                .bodySmall,
+                                                                                color = SlateBlue500
+                                                                                //
+                                                                                //  fontSize = 14.sp,
+                                                                                //
+                                                                                //  color = Color(0xFF666666),
+                                                                        )
+                                                                }
+                                                        }
+
+                                                        //                    Spacer(modifier = Modifier.size(4.dp))
+
+                                                        // Audio controls section - all in one row
+                                                        Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(
+                                                                        8.dp
+                                                                )
+                                                        ) {
+                                                                // Time display
+                                                                val formattedCurrentTime =
+                                                                        formatTime(currentPosition)
+                                                                val formattedTotalTime =
+                                                                        formatTime(totalDuration)
+
+                                                                Text(
+                                                                        text =
+                                                                                "$formattedCurrentTime / $formattedTotalTime",
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = SlateBlue400
+                                                                )
+
+                                                                // Progress bar
+
+
+                                                                val progress =
+                                                                        if (!isCurrentlyPlaying) {
+                                                                                0f
+                                                                        } else if (totalDuration > 0) {
+                                                                                (currentPosition.toFloat() /
+                                                                                        totalDuration
+                                                                                                .toFloat())
+                                                                                        .coerceIn(
+                                                                                                0f,
+                                                                                                1f
+                                                                                        )
+                                                                        } else 0f
+
+                                                                LinearProgressIndicator(
+                                                                        progress = { progress },
+                                                                        modifier =
+                                                                                Modifier
+                                                                                        .weight(1f)
+                                                                                        .height(4.dp)
+                                                                                        .clip(
+                                                                                                RoundedCornerShape(
+                                                                                                        2.dp
+                                                                                                )
+                                                                                        ),
+                                                                        color = Color(0xFFFFA726),
+                                                                        trackColor = Color(
+                                                                                0xFFE0E0E0
+                                                                        ),
+                                                                )
+
+                                                                // Play/Pause button
+                                                                IconButton(
+                                                                        onClick = {
+                                                                                val mediaItem =
+                                                                                        Func.getMediaItemFromLocalizedPeripheral(
+                                                                                                beaconData
+                                                                                        )
+                                                                                if (mediaItem != null) {
+                                                                                        if (!isCurrentlyPlaying) {
+                                                                                                if (appMode == AppMode.AUTO) {
+                                                                                                        onAppModeChange(
+                                                                                                                AppMode.DISCOVERY
+                                                                                                        )
+                                                                                                }
+                                                                                                playlistService.playImmediately(
+                                                                                                        item = mediaItem,
+                                                                                                )
+                                                                                        } else if (currentItem?.id == mediaItem.id && isServicePlaying) {
+                                                                                                playlistService.pause()
+                                                                                        } else {
+                                                                                                playlistService.resume()
+                                                                                        }
+                                                                                }
+                                                                        },
+                                                                        modifier =
+                                                                                Modifier
+                                                                                        .width(20.dp)
+                                                                                        .height(20.dp)
+                                                                ) {
+
+
+                                                                        Icon(
+                                                                                painter =
+                                                                                        if (isCurrentlyPlaying)
+                                                                                                painterResource(
+                                                                                                        R.drawable
+                                                                                                                .pause
+                                                                                                )
+                                                                                        else
+                                                                                                painterResource(
+                                                                                                        R.drawable
+                                                                                                                .play_icon
+                                                                                                ),
+                                                                                contentDescription =
+                                                                                        if (isCurrentlyPlaying)
+                                                                                                "Pause"
+                                                                                        else "Play",
+                                                                                tint = WoodBrown500,
+                                                                                modifier = Modifier.size(
+                                                                                        16.dp
+                                                                                )
+                                                                        )
+                                                                }
+
+                                                                // Next button
+                                                                IconButton(
+                                                                        onClick = { playlistService.skipToNext() },
+                                                                        modifier =
+                                                                                Modifier
+                                                                                        .width(20.dp)
+                                                                                        .height(20.dp)
+                                                                ) {
+                                                                        Icon(
+                                                                                painter =
+                                                                                        painterResource(
+                                                                                                R.drawable.skip
+                                                                                        ),
+                                                                                contentDescription = "Next",
+                                                                                modifier = Modifier.size(
+                                                                                        16.dp
+                                                                                ),
+                                                                                tint = WoodBrown500
+                                                                        )
+                                                                }
+
+                                                                // Speed indicator
+                                                                val displaySpeed =
+                                                                        if (playbackSpeed == 1.0f) "1x"
+                                                                        else if (playbackSpeed == 1.5f) "1.5x"
+                                                                        else if (playbackSpeed == 2.0f) "2x"
+                                                                        else "${playbackSpeed}x"
+                                                                Text(
+                                                                        text = displaySpeed,
+                                                                        fontSize = 14.sp,
+                                                                        color = WoodBrown500,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        modifier =
+                                                                                Modifier
+                                                                                        .width(30.dp)
+                                                                                        .clickable {
+                                                                                                playlistService
+                                                                                                        .cyclePlaybackSpeed()
+                                                                                        },
+                                                                        textAlign = TextAlign.Center
+                                                                )
+                                                        }
+                                                }
                                         }
                                 }
                         }
@@ -384,7 +421,8 @@ fun BeaconDetailFloatingCardPreview() {
                                 playlistService = mockPlaylistService,
                                 modifier = Modifier.fillMaxWidth(),
                                 appMode = AppMode.DISCOVERY,
-                                onAppModeChange = {}
+                                onAppModeChange = {},
+                                onClickBackCurrentAudio = {}
                         )
                 }
         }

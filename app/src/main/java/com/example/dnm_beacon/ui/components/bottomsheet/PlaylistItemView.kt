@@ -92,9 +92,11 @@ fun PlaylistItemView(
                         model =
                             ImageRequest.Builder(context)
                                 .data(
-                                    if (item.imageUrl.isNotBlank())
+                                    if (item.imageUrl.isNotBlank()) {
                                         item.imageUrl
-                                    else null
+                                    } else {
+                                        null
+                                    }
                                 )
                                 .crossfade(true)
                                 .build(),
