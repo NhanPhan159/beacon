@@ -327,6 +327,106 @@ class MediaPlaylistService(private val context: Context) {
         playNext()
     }
 
+    fun playImmediatelyWithPosition(item: MediaItem, positionMs: Int) {
+        DevUtils.logD(
+                "MediaPlaylistService",
+                "Playing immediately with position: ${item.name} (${item.id}) at ${positionMs}ms"
+        )
+        clearQueue()
+        _queue.add(item)
+        _queueFlow.value = _queue.toList()
+        playNextWithPosition(positionMs)
+    }
+
+    private fun playNextWithPosition(positionMs: Int) {
+        val nextItem = _queue.firstOrNull()
+        Log.d(
+                "MediaPlaylistService",
+                "Starting to play with position: ${nextItem?.name} - ${nextItem?.url} at ${positionMs}ms"
+        )
+        if (nextItem != null) {
+            try {
+                mediaPlayer?.release()
+                val mp = MediaPlayer()
+                mp.setDataSource(nextItem.url)
+                mp.setOnPreparedListener { player ->
+                    // Apply current speed when player is prepared
+                    applyCurrentSpeedToPlayer(player)
+
+                    // Seek to the specified position
+                    try {
+                        player.seekTo(positionMs)
+                        _currentPosition.value = positionMs
+                        Log.d("MediaPlaylistService", "Seeked to position: ${positionMs}ms")
+                    } catch (e: Exception) {
+                        Log.e("MediaPlaylistService", "Error seeking to position: ${e.message}")
+                    }
+
+                    isPlaying = true
+                    _isPlayingFlow.value = true
+                    _currentItem.value = nextItem
+                    player.start()
+                    startProgressTracking()
+                    onStateChanged?.invoke(true, nextItem)
+                }
+                mp.setOnCompletionListener {
+                    stopProgressTracking()
+                    isPlaying = false
+                    _isPlayingFlow.value = false
+                    _currentItem.value = null
+                    _currentPosition.value = 0
+                    _totalDuration.value = 0
+                    _progress.value = 0f
+                    onStateChanged?.invoke(false, nextItem)
+                    _queue.removeFirstOrNull()
+                    _queueFlow.value = _queue.toList()
+                    Log.d("MediaPlaylistService", "Item finished, queue after removal: $_queue")
+                    playNext()
+                }
+                mp.setOnErrorListener { _, _, _ ->
+                    stopProgressTracking()
+                    isPlaying = false
+                    _isPlayingFlow.value = false
+                    _currentItem.value = null
+                    _currentPosition.value = 0
+                    _totalDuration.value = 0
+                    _progress.value = 0f
+                    onStateChanged?.invoke(false, nextItem)
+                    _queue.removeFirstOrNull()
+                    _queueFlow.value = _queue.toList()
+                    Log.d("MediaPlaylistService", "Item error, queue after removal: $_queue")
+                    playNext()
+                    true
+                }
+                mp.prepareAsync()
+                mediaPlayer = mp
+            } catch (e: Exception) {
+                e.printStackTrace()
+                stopProgressTracking()
+                isPlaying = false
+                _isPlayingFlow.value = false
+                _currentItem.value = null
+                _currentPosition.value = 0
+                _totalDuration.value = 0
+                _progress.value = 0f
+                onStateChanged?.invoke(false, nextItem)
+                _queue.removeFirstOrNull()
+                _queueFlow.value = _queue.toList()
+                Log.d("MediaPlaylistService", "Item exception, queue after removal: $_queue")
+                playNext()
+            }
+        } else {
+            stopProgressTracking()
+            isPlaying = false
+            _isPlayingFlow.value = false
+            _currentItem.value = null
+            _currentPosition.value = 0
+            _totalDuration.value = 0
+            _progress.value = 0f
+            onStateChanged?.invoke(false, null)
+        }
+    }
+
     // Utility functions for time formatting
     fun getCurrentPositionFormatted(): String {
         val position = _currentPosition.value
@@ -371,7 +471,7 @@ class MediaPlaylistService(private val context: Context) {
                         val params = PlaybackParams()
                         params.speed = speed
                         player.playbackParams = params
-                        if(!isPlaying) {
+                        if (!isPlaying) {
                             player.pause()
                         }
                         Log.d("MediaPlaylistService", "Playback speed set to ${speed}x")

@@ -2,6 +2,7 @@ package com.example.dnm_beacon.ui.screens
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,11 +64,13 @@ import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.ArtifactLocalization
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
 import com.example.dnm_beacon.ui.theme.Black100
+import com.example.dnm_beacon.ui.theme.Primary300
 import com.example.dnm_beacon.ui.theme.Primary500
 import com.example.dnm_beacon.ui.theme.SlateBlue400
 import com.example.dnm_beacon.ui.theme.SlateBlue500
 import com.example.dnm_beacon.ui.theme.WoodBrown400
 import com.example.dnm_beacon.utils.Func
+import com.mapbox.maps.extension.style.expressions.dsl.generated.mod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -90,11 +93,19 @@ fun PeripheralDetailScreen(
         var isLoading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
 
+        // State to track currently selected artifact (null means showing peripheral content)
+        var selectedArtifact by remember { mutableStateOf<ArtifactLocalization?>(null) }
+
+        // State to save previous audio state
+        var savedAudioState by remember { mutableStateOf<SavedAudioState?>(null) }
+
         // Fetch peripheral data and artifacts
         LaunchedEffect(peripheralId, languageCode) {
                 try {
                         isLoading = true
                         error = null
+                        selectedArtifact = null // Reset selected artifact when peripheral changes
+                        savedAudioState = null // Reset saved audio state
 
                         val peripheralData =
                                 withContext(Dispatchers.IO) {
@@ -129,19 +140,99 @@ fun PeripheralDetailScreen(
         val totalDuration by playlistService.totalDuration.collectAsState()
         val isServicePlaying by playlistService.isPlayingFlow.collectAsState()
 
-        // Check if this peripheral's audio is currently playing
-        val mediaItem =
-                remember(peripheral) {
-                        peripheral?.let { peri -> Func.getMediaItemFromLocalizedPeripheral(peri) }
+        // Check if current content's audio is playing
+        val currentMediaItem =
+                remember(peripheral, selectedArtifact) {
+                        selectedArtifact?.let { artifact ->
+                                Func.getMediaItemFromLocalizedArtifact(artifact)
+                        }
+                                ?: peripheral?.let { peri ->
+                                        Func.getMediaItemFromLocalizedPeripheral(peri)
+                                }
                 }
         val isCurrentlyPlaying =
                 currentItem?.let { current ->
-                        mediaItem?.let { media -> current.id == media.id && isServicePlaying }
+                        currentMediaItem?.let { media ->
+                                current.id == media.id && isServicePlaying
+                        }
                 } == true
 
+        // Handle back to peripheral with audio restoration
+        val handleBackToPeripheral = {
+                selectedArtifact = null
+                savedAudioState?.let { savedState ->
+                        // Restore the peripheral audio with saved position
+                        val mediaItem = savedState.mediaItem
+                        if (savedState.wasPlaying) {
+                                playlistService.playImmediatelyWithPosition(
+                                        mediaItem,
+                                        savedState.position
+                                )
+                        } else {
+                                playlistService.playImmediatelyWithPosition(
+                                        mediaItem,
+                                        savedState.position
+                                )
+                                playlistService.pause()
+                        }
+                }
+                savedAudioState = null
+        }
+
+        // Handle artifact selection with audio state management
+        val handleArtifactClick = { artifact: ArtifactLocalization ->
+                if (selectedArtifact?.id == artifact.id) {
+                        handleBackToPeripheral()
+                } else {
+                        // Switching to artifact - save current audio state
+                        val peripheralMediaItem =
+                                peripheral?.let { peri ->
+                                        Func.getMediaItemFromLocalizedPeripheral(peri)
+                                }
+                        if (peripheralMediaItem != null && currentItem?.id == peripheralMediaItem.id
+                        ) {
+                                // Save current peripheral audio state
+                                savedAudioState =
+                                        SavedAudioState(
+                                                mediaItem = peripheralMediaItem,
+                                                position = currentPosition,
+                                                wasPlaying = isServicePlaying
+                                        )
+                        }
+
+                        // Play artifact audio
+                        selectedArtifact = artifact
+                        val artifactMediaItem = Func.getMediaItemFromLocalizedArtifact(artifact)
+                        if (artifactMediaItem != null) {
+                                playlistService.playImmediately(item = artifactMediaItem)
+                        }
+                }
+        }
+
+        // Monitor artifact audio completion and auto-return to peripheral
+        // LaunchedEffect(selectedArtifact, currentItem, currentPosition, totalDuration) {
+        //         selectedArtifact?.let { artifact ->
+        //                 val artifactMediaItem = Func.getMediaItemFromLocalizedArtifact(artifact)
+        //                 if (currentItem?.id == artifactMediaItem?.id && totalDuration > 0) {
+        //                         // Check if artifact audio has finished playing
+        //                         if (currentPosition >= totalDuration - 100) { // 100ms buffer
+        //                                 // Artifact audio finished, return to peripheral
+        //                                 handleBackToPeripheral()
+        //                         }
+        //                 }
+        //         }
+        // }
+        LaunchedEffect(selectedArtifact, currentPosition, totalDuration) {
+                selectedArtifact?.let { _ ->
+                        if (totalDuration > 0 && currentPosition >= totalDuration - 100) {
+                                handleBackToPeripheral()
+                        }
+                }
+        }
+
         Column(modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)) {
+                .fillMaxSize()
+                .background(Color.White)) {
                 // Content with loading and error states
                 when {
                         isLoading -> {
@@ -183,6 +274,9 @@ fun PeripheralDetailScreen(
                                 PeripheralDetailContent(
                                         peripheral = peripheral!!,
                                         artifacts = artifacts,
+                                        selectedArtifact = selectedArtifact,
+                                        onArtifactClick = handleArtifactClick,
+                                        onBackToPeripheral = handleBackToPeripheral,
                                         playlistService = playlistService,
                                         currentItem = currentItem,
                                         currentPosition = currentPosition,
@@ -214,6 +308,9 @@ fun PeripheralDetailScreen(
 private fun PeripheralDetailContent(
         peripheral: PeripheralLocalization,
         artifacts: List<ArtifactLocalization>,
+        selectedArtifact: ArtifactLocalization?,
+        onArtifactClick: (ArtifactLocalization) -> Unit,
+        onBackToPeripheral: () -> Unit,
         playlistService: MediaPlaylistService,
         currentItem: com.example.dnm_beacon.services.MediaItem?,
         currentPosition: Int,
@@ -225,8 +322,19 @@ private fun PeripheralDetailContent(
         onMenuClick: () -> Unit
 ) {
         val context = LocalContext.current
+
+        // Determine which content to display
+        val displayContent = selectedArtifact ?: peripheral
+        val isShowingArtifact = selectedArtifact != null
+
         val mediaItem =
-                remember(peripheral) { Func.getMediaItemFromLocalizedPeripheral(peripheral) }
+                remember(displayContent) {
+                        if (isShowingArtifact) {
+                                Func.getMediaItemFromLocalizedArtifact(selectedArtifact!!)
+                        } else {
+                                Func.getMediaItemFromLocalizedPeripheral(peripheral)
+                        }
+                }
 
         val playbackSpeed by playlistService.playbackSpeed.collectAsState()
 
@@ -235,14 +343,16 @@ private fun PeripheralDetailContent(
                 Row(
                         modifier =
                                 Modifier
-                                    .fillMaxWidth()
-                                    .background(Color.White)
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .fillMaxWidth()
+                                        .background(Color.White)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
-                        ) {
+                ) {
                         // Back button
                         IconButton(
-                                onClick = onNavigateBack,
+                                onClick =
+                                        if (isShowingArtifact) onBackToPeripheral
+                                        else onNavigateBack,
                         ) {
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                         Icon(
@@ -264,25 +374,32 @@ private fun PeripheralDetailContent(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                                 Text(
-                                        text = "${peripheral.intId}. ${peripheral.name}",
+                                        text =
+                                                if (isShowingArtifact) {
+                                                        selectedArtifact!!.title
+                                                } else {
+                                                        "${peripheral.intId}. ${peripheral.name}"
+                                                },
                                         style = MaterialTheme.typography.titleSmall,
                                         color = Black100
                                 )
-                                Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                        Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = "Location",
-                                                tint = Primary500,
-                                                modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                                text = peripheral.sectionName,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = SlateBlue500
-                                        )
+                                if (!isShowingArtifact) {
+                                        Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                                Icon(
+                                                        imageVector = Icons.Default.LocationOn,
+                                                        contentDescription = "Location",
+                                                        tint = Primary500,
+                                                        modifier = Modifier.size(14.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                        text = peripheral.sectionName,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = SlateBlue500
+                                                )
+                                        }
                                 }
                         }
 
@@ -303,24 +420,37 @@ private fun PeripheralDetailContent(
                 }
 
                 // Scrollable content
-                Column(modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)) {
+                Column(
+                        modifier =
+                                Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(scrollState)
+                                        .padding(bottom = 48.dp)
+                ) {
                         // Hero image with pagination dots
-                        Box(modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp)
-                            .padding(horizontal = 16.dp)
-                            .clip(
-                                RoundedCornerShape(12.dp)
-                            )) {
-                            if (peripheral.imgSrcList.isBlank()) {
+                        Box(
+                                modifier =
+                                        Modifier
+                                                .fillMaxWidth()
+                                                .height(200.dp)
+                                                .padding(horizontal = 16.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                        ) {
+                                val imageSrcList =
+                                        if (isShowingArtifact) {
+                                                selectedArtifact!!.imgSrcList
+                                        } else {
+                                                peripheral.imgSrcList
+                                        }
+
+                                if (imageSrcList.isBlank()) {
                                         // Placeholder image if no image source is provided
                                         Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.LightGray)
-                                                    .clip(RoundedCornerShape(8.dp)),
+                                                modifier =
+                                                        Modifier
+                                                                .fillMaxSize()
+                                                                .background(Color.LightGray)
+                                                                .clip(RoundedCornerShape(8.dp)),
                                                 contentAlignment = Alignment.Center
                                         ) {
                                                 Text(
@@ -330,55 +460,82 @@ private fun PeripheralDetailContent(
                                                 )
                                         }
                                 } else {
-
-                                AsyncImage(
-                                    model =
-                                        ImageRequest.Builder(context)
-                                            .data(if (peripheral.imgSrcList.isNotBlank()) peripheral.imgSrcList else null)
-                                            .crossfade(true)
-                                            .build(),
-                                    contentDescription = peripheral.name,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
+                                        AsyncImage(
+                                                model =
+                                                        ImageRequest.Builder(context)
+                                                                .data(
+                                                                        if (imageSrcList
+                                                                                        .isNotBlank()
+                                                                        )
+                                                                                imageSrcList
+                                                                        else null
+                                                                )
+                                                                .crossfade(true)
+                                                                .build(),
+                                                contentDescription =
+                                                        if (isShowingArtifact)
+                                                                selectedArtifact!!.title
+                                                        else peripheral.name,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                        )
+                                }
 
                                 // Pagination dots
-                                Row(
-                                        modifier =
-                                                Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .padding(16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                        repeat(3) { index ->
-                                                Box(
-                                                        modifier =
-                                                                Modifier
-                                                                    .size(8.dp)
-                                                                    .background(
-                                                                        color =
-                                                                            if (index ==
-                                                                                0
-                                                                            )
-                                                                                Color.White
-                                                                            else
-                                                                                Color.White
-                                                                                    .copy(
-                                                                                        alpha =
-                                                                                            0.5f
-                                                                                    ),
-                                                                        shape = CircleShape
-                                                                    )
-                                                )
-                                        }
-                                }
+                                //                                Row(
+                                //                                        modifier =
+                                //
+                                // Modifier.align(Alignment.BottomCenter)
+                                //
+                                // .padding(16.dp),
+                                //                                        horizontalArrangement =
+                                // Arrangement.spacedBy(8.dp)
+                                //                                ) {
+                                //                                        repeat(3) { index ->
+                                //                                                Box(
+                                //                                                        modifier =
+                                //
+                                // Modifier.size(8.dp)
+                                //
+                                //      .background(
+                                //
+                                //              color =
+                                //
+                                //                      if (index ==
+                                //
+                                //                                      0
+                                //
+                                //                      )
+                                //
+                                //                              Color.White
+                                //
+                                //                      else
+                                //
+                                //                              Color.White
+                                //
+                                //                                      .copy(
+                                //
+                                //                                              alpha =
+                                //
+                                //                                                      0.5f
+                                //
+                                //                                      ),
+                                //
+                                //              shape = CircleShape
+                                //
+                                //      )
+                                //                                                )
+                                //                                        }
+                                //                                }
                         }
 
                         // Audio player section
-                        Column(modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)) {
+                        Column(
+                                modifier =
+                                        Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 16.dp)
+                        ) {
                                 // Time and progress
                                 Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -392,7 +549,15 @@ private fun PeripheralDetailContent(
                                         val formattedTotalTime =
                                                 if (isCurrentlyPlaying) formatTime(totalDuration)
                                                 else {
-                                                        peripheral.descriptionAudioDuration?.let {
+                                                        val duration =
+                                                                if (isShowingArtifact) {
+                                                                        selectedArtifact!!
+                                                                                .descriptionAudioDuration
+                                                                } else {
+                                                                        peripheral
+                                                                                .descriptionAudioDuration
+                                                                }
+                                                        duration?.let {
                                                                 "${it / 60}:${(it % 60).toString().padStart(2, '0')}"
                                                         }
                                                                 ?: "2:27"
@@ -417,9 +582,9 @@ private fun PeripheralDetailContent(
                                                 progress = { progress },
                                                 modifier =
                                                         Modifier
-                                                            .weight(1f)
-                                                            .height(4.dp)
-                                                            .clip(RoundedCornerShape(2.dp)),
+                                                                .weight(1f)
+                                                                .height(4.dp)
+                                                                .clip(RoundedCornerShape(2.dp)),
                                                 color = SlateBlue500,
                                                 trackColor = Color(0xFFE0E0E0)
                                         )
@@ -436,14 +601,19 @@ private fun PeripheralDetailContent(
                                                         }
                                                 },
                                                 modifier = Modifier
-                                                    .width(20.dp)
-                                                    .height(20.dp)
+                                                        .width(20.dp)
+                                                        .height(20.dp)
                                         ) {
                                                 Icon(
                                                         painter =
                                                                 if (isCurrentlyPlaying)
-                                                                        painterResource(R.drawable.pause)
-                                                                else painterResource(R.drawable.play_icon),
+                                                                        painterResource(
+                                                                                R.drawable.pause
+                                                                        )
+                                                                else
+                                                                        painterResource(
+                                                                                R.drawable.play_icon
+                                                                        ),
                                                         contentDescription =
                                                                 if (isCurrentlyPlaying) "Pause"
                                                                 else "Play",
@@ -464,14 +634,15 @@ private fun PeripheralDetailContent(
                                                 color = SlateBlue500,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 16.sp,
-                                                modifier = Modifier.clickable {
-                                                        playlistService.cyclePlaybackSpeed()
-                                                }
+                                                modifier =
+                                                        Modifier.clickable {
+                                                                playlistService.cyclePlaybackSpeed()
+                                                        }
                                         )
                                 }
                         }
 
-                        // Representative artifacts section
+                        // Representative artifacts section - always visible
                         Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                         text = stringResource("representative_artifacts"),
@@ -480,8 +651,8 @@ private fun PeripheralDetailContent(
                                         color = Color.Black,
                                         modifier =
                                                 Modifier
-                                                    .padding(horizontal = 16.dp)
-                                                    .padding(bottom = 8.dp)
+                                                        .padding(horizontal = 16.dp)
+                                                        .padding(bottom = 8.dp)
                                 )
 
                                 if (artifacts.isNotEmpty()) {
@@ -490,7 +661,10 @@ private fun PeripheralDetailContent(
                                                 contentPadding = PaddingValues(horizontal = 16.dp)
                                         ) {
                                                 items(artifacts) { artifact ->
+                                                        val isSelected =
+                                                                selectedArtifact?.id == artifact.id
                                                         Column(
+                                                                modifier = Modifier.width(64.dp),
                                                                 horizontalAlignment =
                                                                         Alignment
                                                                                 .CenterHorizontally,
@@ -501,16 +675,48 @@ private fun PeripheralDetailContent(
                                                                 Box(
                                                                         modifier =
                                                                                 Modifier
-                                                                                    .size(60.dp)
-                                                                                    .background(
-                                                                                        color =
-                                                                                            WoodBrown400,
-                                                                                        shape =
-                                                                                            CircleShape
-                                                                                    )
-                                                                                    .clip(
-                                                                                        CircleShape
-                                                                                    ),
+                                                                                        .size(60.dp)
+                                                                                        .background(
+                                                                                                color =
+                                                                                                        if (isSelected
+                                                                                                        )
+                                                                                                                Primary300
+                                                                                                        else
+                                                                                                                WoodBrown400,
+                                                                                                shape =
+                                                                                                        CircleShape
+                                                                                        )
+                                                                                        .border(
+                                                                                                width =
+                                                                                                        if (isSelected
+                                                                                                        )
+                                                                                                                4.dp
+                                                                                                        else
+                                                                                                                0.dp,
+                                                                                                color =
+                                                                                                        if (isSelected
+                                                                                                        )
+                                                                                                                Primary300
+                                                                                                        else
+                                                                                                                Color.Transparent,
+                                                                                                shape =
+                                                                                                        CircleShape
+                                                                                        )
+                                                                                        .clip(
+                                                                                                CircleShape
+                                                                                        )
+                                                                                        .clickable {
+                                                                                                if (isSelected
+                                                                                                ) {
+                                                                                                        // If already selected, go back to peripheral
+                                                                                                        onBackToPeripheral()
+                                                                                                } else {
+                                                                                                        // Select this artifact
+                                                                                                        onArtifactClick(
+                                                                                                                artifact
+                                                                                                        )
+                                                                                                }
+                                                                                        },
                                                                         contentAlignment =
                                                                                 Alignment.Center
                                                                 ) {
@@ -574,61 +780,75 @@ private fun PeripheralDetailContent(
                                                                 }
 
                                                                 // Artifact title
-                                                                //
-                                                                // Text( text = artifact.title,
-                                                                // style = MaterialTheme .typography
-                                                                // .bodySmall, color = SlateBlue500,
-                                                                // textAlign = TextAlign.Center,
-                                                                // maxLines = 2, modifier =
-                                                                // Modifier.width( 80.dp ) )
+//                                                                Text(
+//                                                                        text = artifact.title,
+//                                                                        style =
+//                                                                                MaterialTheme
+//                                                                                        .typography
+//                                                                                        .bodySmall,
+//                                                                        color =
+//                                                                                if (isSelected)
+//                                                                                        Primary500
+//                                                                                else SlateBlue400,
+//                                                                        textAlign =
+//                                                                                TextAlign.Center,
+//                                                                        maxLines = 2,
+//                                                                        fontWeight =
+//                                                                                if (isSelected)
+//                                                                                        FontWeight
+//                                                                                                .Bold
+//                                                                                else
+//                                                                                        FontWeight
+//                                                                                                .Normal
+//                                                                )
                                                         }
                                                 }
                                         }
                                 } else {
                                         // Fallback to placeholder if no artifacts
-                                    LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp)
-                                    ) {
-                                        items(2) { index ->
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .size(60.dp)
-                                                        .background(
-                                                            color =
-                                                                WoodBrown400,
-                                                            shape =
-                                                                CircleShape
-                                                        )
-                                                        .padding(12.dp)
-                                            ) {
-                                                // Placeholder for artifact images
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxSize()
-                                                            .background(
-                                                                color =
-                                                                    Color.White
-                                                                        .copy(
-                                                                            alpha =
-                                                                                0.3f
-                                                                        ),
-                                                                shape =
-                                                                    CircleShape
-                                                            )
-                                                )
-                                            }
+                                        LazyRow(
+                                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                contentPadding = PaddingValues(horizontal = 16.dp)
+                                        ) {
+                                                items(2) { index ->
+                                                        Box(
+                                                                modifier =
+                                                                        Modifier
+                                                                                .size(60.dp)
+                                                                                .background(
+                                                                                        color =
+                                                                                                WoodBrown400,
+                                                                                        shape =
+                                                                                                CircleShape
+                                                                                )
+                                                                                .padding(12.dp)
+                                                        ) {
+                                                                // Placeholder for artifact images
+                                                                Box(
+                                                                        modifier =
+                                                                                Modifier
+                                                                                        .fillMaxSize()
+                                                                                        .background(
+                                                                                                color =
+                                                                                                        Color.White
+                                                                                                                .copy(
+                                                                                                                        alpha =
+                                                                                                                                0.3f
+                                                                                                                ),
+                                                                                                shape =
+                                                                                                        CircleShape
+                                                                                        )
+                                                                )
+                                                        }
+                                                }
                                         }
-                                    }
                                 }
                         }
 
                         // Details section
                         Column(modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)) {
+                                .fillMaxWidth()
+                                .padding(16.dp)) {
                                 Text(
                                         text = stringResource("details"),
                                         style = MaterialTheme.typography.titleMedium,
@@ -637,8 +857,15 @@ private fun PeripheralDetailContent(
                                         modifier = Modifier.padding(bottom = 8.dp)
                                 )
 
+                                val description =
+                                        if (isShowingArtifact) {
+                                                selectedArtifact!!.description
+                                        } else {
+                                                peripheral.description
+                                        }
+
                                 Text(
-                                        text = peripheral.description.takeIf { !it.isNullOrBlank() }
+                                        text = description.takeIf { !it.isNullOrBlank() }
                                                         ?: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = SlateBlue400,
@@ -657,6 +884,13 @@ private fun formatTime(milliseconds: Int): String {
         val remainingSeconds = seconds % 60
         return "${minutes}:${remainingSeconds.toString().padStart(2, '0')}"
 }
+
+// Data class to save audio state
+data class SavedAudioState(
+        val mediaItem: com.example.dnm_beacon.services.MediaItem,
+        val position: Int,
+        val wasPlaying: Boolean
+)
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
@@ -742,6 +976,9 @@ fun PeripheralDetailScreenPreview() {
                                 isCurrentlyPlaying = false,
                                 scrollState = rememberScrollState(),
                                 artifacts = mockArtifacts,
+                                selectedArtifact = null,
+                                onArtifactClick = { /* Preview - no action */},
+                                onBackToPeripheral = { /* Preview - no action */},
                                 onNavigateBack = { /* Preview - no action */},
                                 onMenuClick = { /* Preview - no action */}
                         )
