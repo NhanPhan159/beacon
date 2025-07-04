@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.example.dnm_beacon.sync.database.Section
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 // Data class to combine section info with localized data
 private data class LocalizedSectionData(
@@ -64,68 +66,88 @@ fun HomeScreen(
     var isSecretModalVisible by remember { mutableStateOf(false) }
     var localizedSections by remember { mutableStateOf<List<LocalizedSectionData>>(emptyList()) }
     var sections by remember { mutableStateOf<List<Section>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) } // Start as not loading for immediate display
     val langCode = rememberLanguageCode()
     
     // Create SessionViewModel for session logging
     val sessionViewModel = remember { SessionViewModel(context) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(syncViewModel, langCode) {
-        isLoading = true
-        try {
-            val allSections = withContext(Dispatchers.IO) {
-                syncViewModel.getAllSections()
-            }
+        scope.launch(Dispatchers.IO) {
+            try {
+                // Small delay to ensure navigation animation completes
+                delay(100)
+                
+                // Update loading state
+                withContext(Dispatchers.Main) {
+                    isLoading = true
+                }
+                
+                val allSections = syncViewModel.getAllSections()
 
-            allSections.forEach { section ->
-                println("HomeScreen: Section ${section.id} - Floor: ${section.floor}, Img: ${section.img}")
-            }
+                allSections.forEach { section ->
+                    println("HomeScreen: Section ${section.id} - Floor: ${section.floor}, Img: ${section.img}")
+                }
 
-            val localizedSectionsList = withContext(Dispatchers.IO) {
-                val sectionMap = allSections.associateBy { it.id }
-                val allLocalizations = syncViewModel.getAllLocalizedSections(langCode)
+                val localizedSectionsList = run {
+                    val sectionMap = allSections.associateBy { it.id }
+                    val allLocalizations = syncViewModel.getAllLocalizedSections(langCode)
 
-                allLocalizations.mapNotNull { localization ->
-                    val section = sectionMap[localization.sectionId]
-                    if (section != null) {
+                    allLocalizations.mapNotNull { localization ->
+                        val section = sectionMap[localization.sectionId]
+                        if (section != null) {
+                            LocalizedSectionData(
+                                id = section.id,
+                                floor = section.floor,
+                                x = section.x,
+                                y = section.y,
+                                name = localization.name.ifEmpty { "Section ${section.id}" },
+                                description = localization.description ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})",
+                                imageUrl = section.img
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                }
+                
+                // Update UI on main thread
+                withContext(Dispatchers.Main) {
+                    sections = allSections
+                    localizedSections = localizedSectionsList
+                    isLoading = false
+                    println("HomeScreen: Background loaded ${localizedSectionsList.size} localized sections for language $langCode")
+                }
+
+            } catch (e: Exception) {
+                // Handle error gracefully - fallback to basic section data
+                try {
+                    println("HomeScreen: Error loading localized sections: ${e.message}")
+                    val fallbackSections = syncViewModel.getAllSections().map { section ->
                         LocalizedSectionData(
                             id = section.id,
                             floor = section.floor,
                             x = section.x,
                             y = section.y,
-                            name = localization.name.ifEmpty { "Section ${section.id}" },
-                            description = localization.description ?: "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})",
+                            name = "Section ${section.id}",
+                            description = "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})",
                             imageUrl = section.img
                         )
-                    } else {
-                        null
+                    }
+                    
+                    // Update UI on main thread
+                    withContext(Dispatchers.Main) {
+                        localizedSections = fallbackSections
+                        isLoading = false
+                    }
+                } catch (fallbackError: Exception) {
+                    println("HomeScreen: Fallback error: ${fallbackError.message}")
+                    withContext(Dispatchers.Main) {
+                        isLoading = false
                     }
                 }
             }
-            sections = allSections
-            localizedSections = localizedSectionsList
-            println("HomeScreen: Loaded ${localizedSectionsList.size} localized sections for language $langCode")
-
-
-        } catch (e: Exception) {
-            // Handle error gracefully - fallback to basic section data
-            println("HomeScreen: Error loading localized sections: ${e.message}")
-            val fallbackSections = withContext(Dispatchers.IO) {
-                syncViewModel.getAllSections().map { section ->
-                    LocalizedSectionData(
-                        id = section.id,
-                        floor = section.floor,
-                        x = section.x,
-                        y = section.y,
-                        name = "Section ${section.id}",
-                        description = "Floor ${section.floor} • (${section.x.toInt()}, ${section.y.toInt()})",
-                        imageUrl = section.img
-                    )
-                }
-            }
-            localizedSections = fallbackSections
-        } finally {
-            isLoading = false
         }
     }
 
@@ -310,15 +332,15 @@ fun HomeScreen(
                             }
                         }
                     }
-                            } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    localizedSections.forEach { localizedSection ->
-                        LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        localizedSections.forEach { localizedSection ->
+                            LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
+                        }
                     }
                 }
-            }
                 Spacer(Modifier.height(100.dp)) // For bottom tab navigator
             }
         }

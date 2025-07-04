@@ -1,5 +1,6 @@
 package com.example.dnm_beacon.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,10 @@ import com.example.dnm_beacon.ui.components.bottomsheet.BottomSheetSnapPoint
 import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +70,7 @@ fun MapScreen(
     val currentFloor by mapViewModel.currentFloor
     val currentAppMode by mapViewModel.appMode
     val langCode = rememberLanguageCode()
+    val scope = rememberCoroutineScope()
 
     val currentBeaconId by remember { derivedStateOf { mapViewModel.currentBeaconId.value } }
 
@@ -74,17 +81,38 @@ fun MapScreen(
 
     LaunchedEffect(currentBeaconId, langCode) {
         currentBeaconId?.let { beaconId ->
-            currentBeacon =
-                    try {
-                        syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
-                    } catch (e: Exception) {
-                        null
+            scope.launch(Dispatchers.IO) {
+                try {
+                    // Small delay to ensure navigation completes first
+                    delay(50)
+                    
+                    val beacon = syncViewModel.getLocalizedPeripheralById(beaconId, langCode)
+                    
+                    // Update UI on main thread
+                    withContext(Dispatchers.Main) {
+                        currentBeacon = beacon
+                        Log.d("MapScreen", "Background: Loaded beacon data for $beaconId")
                     }
+                } catch (e: Exception) {
+                    Log.e("MapScreen", "Background error loading beacon data: ${e.message}")
+                    withContext(Dispatchers.Main) {
+                        currentBeacon = null
+                    }
+                }
+            }
+        } ?: run {
+            currentBeacon = null
         }
     }
 
     LaunchedEffect(currentBeacon) {
-        currentBeacon?.let { beacon -> contentType = BottomSheetContent.DETAIL }
+        currentBeacon?.let { beacon -> 
+            scope.launch {
+                // Small delay for smooth animation
+                delay(100)
+                contentType = BottomSheetContent.DETAIL
+            }
+        }
     }
 
     // Function to cycle through snap points

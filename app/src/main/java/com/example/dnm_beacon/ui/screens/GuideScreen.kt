@@ -10,6 +10,8 @@ import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.ui.components.RouteSelectionView
 import com.example.dnm_beacon.ui.components.PeripheralListView
 import com.example.dnm_beacon.ui.components.ActiveTourView
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun GuideScreen(
@@ -20,11 +22,16 @@ fun GuideScreen(
     val guideState by mapViewModel.guideState
     val currentRoute by mapViewModel.currentRoute
     val tourProgress by mapViewModel.tourProgress
+    val scope = rememberCoroutineScope()
 
-    // Show map and set to guidance mode
     LaunchedEffect(Unit) {
-        mapViewModel.setMapVisibility(true)
-        mapViewModel.setMapMode(MapMode.GUIDANCE)
+        // Fire and forget - don't block navigation
+        scope.launch {
+            // Small delay to ensure navigation completes first
+            delay(50)
+            mapViewModel.setMapVisibility(true)
+            mapViewModel.setMapMode(MapMode.GUIDANCE)
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
