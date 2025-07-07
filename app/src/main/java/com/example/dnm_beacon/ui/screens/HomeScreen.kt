@@ -311,83 +311,83 @@ fun HomeScreen(
                         }
                     }
                 }
-                    // Show real content when ready
-                    if (localizedSections.isEmpty()) {
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(animationSpec = tween(600))
+                // Show real content when ready
+                if (localizedSections.isEmpty()) {
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(animationSpec = tween(600))
+                    ) {
+                        Card(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(140.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
                         ) {
-                            Card(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(140.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
+                            Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            stringResource("no_data"),
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color.Gray
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            stringResource("please_sync"),
-                                            fontSize = 12.sp,
-                                            color = Color.Gray
-                                        )
-                                    }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        stringResource("no_data"),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.Gray
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        stringResource("please_sync"),
+                                        fontSize = 12.sp,
+                                        color = Color.Gray
+                                    )
                                 }
                             }
                         }
-                    } else {
-                        AnimatedVisibility(
-                            visible = showContent,
-                            enter = fadeIn(animationSpec = tween(800))
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                localizedSections.forEach { localizedSection ->
-                                    LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(100.dp)) // For bottom tab navigator
                     }
+                } else {
+                    AnimatedVisibility(
+                        visible = showContent,
+                        enter = fadeIn(animationSpec = tween(800))
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            localizedSections.forEach { localizedSection ->
+                                LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(100.dp)) // For bottom tab navigator
                 }
             }
         }
-
-        // Secret sync modal
-        SecretSyncModal(
-            isVisible = isSecretModalVisible,
-            syncViewModel = syncViewModel,
-            sessionViewModel = sessionViewModel,
-            onDismiss = {
-                isSecretModalVisible = false
-            },
-            onSync = {
-                isSecretModalVisible = false
-                onShowSync()
-            },
-            onClearAndSync = {
-                isSecretModalVisible = false
-                // Clear data first, then show sync screen
-                syncViewModel.performFreshSync()
-                onShowSync()
-            },
-            onShowData = {
-                isSecretModalVisible = false
-                onShowData()
-            }
-        )
     }
+
+    // Secret sync modal
+    SecretSyncModal(
+        isVisible = isSecretModalVisible,
+        syncViewModel = syncViewModel,
+        sessionViewModel = sessionViewModel,
+        onDismiss = {
+            isSecretModalVisible = false
+        },
+        onSync = {
+            isSecretModalVisible = false
+            onShowSync()
+        },
+        onClearAndSync = {
+            isSecretModalVisible = false
+            // Clear data first, then show sync screen
+            syncViewModel.performFreshSync()
+            onShowSync()
+        },
+        onShowData = {
+            isSecretModalVisible = false
+            onShowData()
+        }
+    )
+}
 
 
 @Composable

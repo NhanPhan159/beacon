@@ -1,6 +1,10 @@
 package com.example.dnm_beacon.ui.components
 
 import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,29 +32,30 @@ fun RouteSelectionView(
     onShowSync: () -> Unit = {}
 ) {
     var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+    var showContent by remember { mutableStateOf(false) } // Control fade-in animation
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(syncViewModel) {
         scope.launch(Dispatchers.IO) {
             try {
                 delay(100)
-                
-                withContext(Dispatchers.Main) {
-                    isLoading = true
-                }
-                
+
                 val loadedRoutes = syncViewModel.getAllRoutes()
                 
                 withContext(Dispatchers.Main) {
                     routes = loadedRoutes
                     isLoading = false
+                    delay(300)
+                    showContent = true
                     Log.d("RouteSelectionView", "Background: Loaded ${loadedRoutes.size} routes")
                 }
             } catch (e: Exception) {
                 Log.e("RouteSelectionView", "Background error loading routes: ${e.message}")
                 withContext(Dispatchers.Main) {
                     isLoading = false
+                    delay(300)
+                    showContent = true
                 }
             }
         }
@@ -82,14 +87,22 @@ fun RouteSelectionView(
 
             Spacer(Modifier.height(16.dp))
 
-            if (isLoading) {
-                Box(
-                    Modifier.fillMaxWidth().height(200.dp),
-                    contentAlignment = Alignment.Center
+            if (isLoading || !showContent) {
+                AnimatedVisibility(
+                    visible = true,
+                    exit = fadeOut(animationSpec = tween(300))
                 ) {
-                    CircularProgressIndicator(color = Color(0xFFFFA726))
+                    Column (
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        repeat(2) {
+                            RouteCardSkeleton()
+                        }
+                    }
                 }
-            } else if (routes.isEmpty()) {
+            }
+
+            if (routes.isEmpty() && !isLoading) {
                 Box(
                     Modifier.fillMaxWidth().height(200.dp),
                     contentAlignment = Alignment.Center
@@ -101,21 +114,27 @@ fun RouteSelectionView(
                     )
                 }
             } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 100.dp),
+                AnimatedVisibility(
+                    visible = showContent,
+                    enter = fadeIn(animationSpec = tween(600))
                 ) {
-                    items(routes) { route ->
-                        RouteCard(
-                            route = route,
-                            syncViewModel = syncViewModel,
-                            onClick = {
-                                val tourRoute = TourRoute.fromDbRoute(route)
-                                onRouteSelected(tourRoute)
-                            }
-                        )
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(bottom = 100.dp),
+                    ) {
+                        items(routes) { route ->
+                            RouteCard(
+                                route = route,
+                                syncViewModel = syncViewModel,
+                                onClick = {
+                                    val tourRoute = TourRoute.fromDbRoute(route)
+                                    onRouteSelected(tourRoute)
+                                }
+                            )
+                        }
                     }
                 }
+
             }
         }
     }
