@@ -150,18 +150,7 @@ fun StoryListBottomSheet(
                     withContext(Dispatchers.IO) {
                         syncViewModel.getLocalizedPeripheralsByFloor(currentFloor.level, langCode)
                     }
-            // Duplicate the list to contain more than 10 items for testing
-            val repeatedList =
-                    if (localizedPeripherals.isNotEmpty()) {
-                        val times = (11.0 / localizedPeripherals.size).toInt().coerceAtLeast(2)
-                        List(times) { localizedPeripherals }.flatten().take(12)
-                    } else {
-                        emptyList()
-                    }
-            localizedStoryItems = repeatedList
-            println(
-                    "StoryListBottomSheet: Loaded ${repeatedList.size} items for language $langCode"
-            )
+           localizedStoryItems = localizedPeripherals
         } catch (e: Exception) {
             // Handle error gracefully
             println("StoryListBottomSheet: Error loading localized peripherals: ${e.message}")
@@ -320,10 +309,9 @@ fun StoryListBottomSheet(
                             items(2) { index -> StoryListItemSkeleton() }
                         } else {
                             // Use pre-processed localized data directly!
-                            var i = 0
                             items(
                                     items = localizedStoryItems,
-                                    key = { item -> "${item.peripheralId}-${i++}" }
+                                    key = { item -> "${item.peripheralId}" }
                             ) { localizedItem ->
                                 val index = localizedStoryItems.indexOf(localizedItem)
                                 val imageUrl =
