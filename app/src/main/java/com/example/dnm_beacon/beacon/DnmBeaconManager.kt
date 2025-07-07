@@ -11,14 +11,14 @@ import com.example.dnm_beacon.beacon.config.ScanConfig
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.beacon.processor.RssiProcessor
 import com.example.dnm_beacon.constants.AppConstants
-import kotlin.math.pow
 import org.altbeacon.beacon.Beacon
 import org.altbeacon.beacon.BeaconConsumer
 import org.altbeacon.beacon.BeaconManager
 import org.altbeacon.beacon.BeaconParser
 import org.altbeacon.beacon.Region
+import kotlin.math.pow
 
-const val isSimulating = false
+const val isSimulating = true
 
 class DnmBeaconManager(
         private val context: Context,
