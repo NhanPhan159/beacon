@@ -103,11 +103,11 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
     val mapViewModel = remember { MapViewModel() }
     val syncViewModel = remember { SyncViewModel(context, isSyncFile) }
     val assistantViewModel = remember { AssistantViewModel(context) }
-    
+
     // Set context for session logging in MapViewModel
     LaunchedEffect(Unit) {
         mapViewModel.setContext(context)
-        
+
         // Preload essential data in background without blocking navigation
         launch(Dispatchers.IO) {
             try {
@@ -117,14 +117,16 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
             }
         }
     }
-    
+
     val scope = rememberCoroutineScope()
     val langCode = rememberLanguageCode()
 
     // State for beacon data - now using PeripheralLocalization
     var currentBeacons by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
     var rawBeaconResults by remember { mutableStateOf<List<BeaconResult>>(emptyList()) }
-    var allLocalizedPeripherals by remember { mutableStateOf<List<PeripheralLocalization>>(emptyList()) }
+    var allLocalizedPeripherals by remember {
+        mutableStateOf<List<PeripheralLocalization>>(emptyList())
+    }
 
     val navItems = listOf("home", "map", "guide")
 
@@ -135,12 +137,14 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 
     var topBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
 
+    // Beacon change alert modal state
+    var showBeaconChangeAlert by remember { mutableStateOf(false) }
+    var previousBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+
     // Observe beacon data if beaconManager is provided
     beaconManager?.let { manager ->
         LaunchedEffect(manager) {
-            manager.beaconsLiveData.observeForever { beacons ->
-                rawBeaconResults = beacons
-            }
+            manager.beaconsLiveData.observeForever { beacons -> rawBeaconResults = beacons }
         }
     }
 
@@ -151,10 +155,16 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 
                 withContext(Dispatchers.Main) {
                     allLocalizedPeripherals = localizedPeripherals
-                    Log.d("MainNavScreen", "Background: Loaded ${localizedPeripherals.size} localized peripherals")
+                    Log.d(
+                            "MainNavScreen",
+                            "Background: Loaded ${localizedPeripherals.size} localized peripherals"
+                    )
                 }
             } catch (e: Exception) {
-                Log.e("MainNavScreen", "Background error fetching allLocalizedPeripherals: ${e.message}")
+                Log.e(
+                        "MainNavScreen",
+                        "Background error fetching allLocalizedPeripherals: ${e.message}"
+                )
             }
         }
     }
@@ -170,20 +180,30 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                     try {
                         val mappedMac = mappingMac(rawBeacon.id) ?: rawBeacon.id
                         val peripheral = syncViewModel.getPeripheralByMac(mappedMac)
-                        
+
                         if (peripheral != null) {
-                            val localizedPeripheral = syncViewModel.getLocalizedPeripheralById(peripheral.id, langCode)
+                            val localizedPeripheral =
+                                    syncViewModel.getLocalizedPeripheralById(
+                                            peripheral.id,
+                                            langCode
+                                    )
                             localizedPeripheral?.let { localizedBeacons.add(it) }
                         }
                     } catch (e: Exception) {
-                        Log.w("MainNavScreen", "Background error processing beacon ${rawBeacon.id}: ${e.message}")
+                        Log.w(
+                                "MainNavScreen",
+                                "Background error processing beacon ${rawBeacon.id}: ${e.message}"
+                        )
                     }
                 }
-                
+
                 // Update on main thread
                 withContext(Dispatchers.Main) {
                     currentBeacons = localizedBeacons
-                    Log.d("MainNavScreen", "Background: Processed ${localizedBeacons.size} localized beacons")
+                    Log.d(
+                            "MainNavScreen",
+                            "Background: Processed ${localizedBeacons.size} localized beacons"
+                    )
                 }
             } catch (e: Exception) {
                 Log.e("MainNavScreen", "Background error processing beacons: ${e.message}")
@@ -202,47 +222,67 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                         withContext(Dispatchers.Main) {
                             topBeacon = beacon
                         }
-                        
-                        // Process in background
-                        assistantViewModel.fetchSuggestionsForBeacon(beacon.id, beacon.macAddress)
-                        SessionManager.logPeripheralVisit(context, beacon.macAddress)
-                        
-                        DevUtils.logI("MainNavScreen", "Background: Top beacon updated: ${beacon.intId} (${beacon.macAddress})")
-                        
+
+                        // Add audio to playlist if available
+                        Func.getMediaItemFromLocalizedPeripheral(beacon)?.let { mediaItem ->
+                            playlistService.addToQueue(mediaItem)
+                        }
+                            ?: run {
+                                DevUtils.logW(
+                                    "MainNavScreen",
+                                    "No media item found for beacon: ${beacon.intId}"
+                                )
+                            }
+
                         // Handle beacon floor switching for AUTO mode
                         if (mapViewModel.appMode.value == AppMode.AUTO) {
-                            val beaconIdToSet = beacon.id
+                            val beaconIdToSet = beacon.peripheralId
                             mapViewModel.setCurrentBeaconId(beaconIdToSet)
-                            
+
                             try {
                                 val beaconFloor = syncViewModel.getFloorForPeripheral(beaconIdToSet)
-                                
+
                                 // Update UI on main thread
                                 withContext(Dispatchers.Main) {
                                     if (beaconFloor != null) {
-                                        DevUtils.logI("MainNavScreen", "Background: Auto-switching to floor $beaconFloor for beacon ${beacon.intId}")
                                         mapViewModel.switchToFloorByNumber(beaconFloor)
                                     }
                                     mapViewModel.moveToBeacon(beacon.x, beacon.y, 20.0)
                                 }
                             } catch (e: Exception) {
-                                DevUtils.logE("MainNavScreen", "Background error getting floor for beacon ${beacon.intId}: ${e.message}")
+                                DevUtils.logE(
+                                        "MainNavScreen",
+                                        "Background error getting floor for beacon ${beacon.intId}: ${e.message}"
+                                )
                             }
                         }
+
+                        // Process in background
+                        assistantViewModel.fetchSuggestionsForBeacon(beacon.id, beacon.macAddress)
+                        SessionManager.logPeripheralVisit(context, beacon.macAddress)
                     }
                 } else {
                     // Clear current beacon if no beacons are found
                     withContext(Dispatchers.Main) {
-                        Log.d("MainNavScreen", "Background: No beacons found, clearing current beacon ID")
+                        Log.d(
+                                "MainNavScreen",
+                                "Background: No beacons found, clearing current beacon ID"
+                        )
                         mapViewModel.setCurrentBeaconId(null)
                         assistantViewModel.clearCurrentBeacon()
                     }
                 }
             } catch (e: Exception) {
-                DevUtils.logE("MainNavScreen", "Background error processing top beacon: ${e.message}")
+                DevUtils.logE(
+                        "MainNavScreen",
+                        "Background error processing top beacon: ${e.message}"
+                )
             }
         }
+
     }
+
+
 
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
@@ -294,10 +334,6 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                             try {
                                 val beaconFloor = syncViewModel.getFloorForPeripheral(peripheral.id)
                                 if (beaconFloor != null) {
-                                    DevUtils.logI(
-                                            "MainNavScreen",
-                                            "Marker click: Auto-switching to floor $beaconFloor for peripheral ${peripheral.intId}"
-                                    )
                                     mapViewModel.switchToFloorByNumber(beaconFloor)
                                 } else {
                                     DevUtils.logW(
@@ -315,7 +351,10 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 
                         // Send visited point to AI assistant when marker is clicked
                         assistantViewModel.sendVisitedPoint(peripheral.id)
-                        Log.d("MainNavScreen", "Sent visited point to AI assistant from marker click: ${peripheral.id}")
+                        Log.d(
+                                "MainNavScreen",
+                                "Sent visited point to AI assistant from marker click: ${peripheral.id}"
+                        )
                     }
             )
         }
@@ -343,10 +382,11 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                         syncViewModel = syncViewModel,
                         onShowSync = { showSyncScreen = true },
                         playlistService = playlistService,
+                        topBeacon = topBeacon,
                         onNavigateToPeripheralDetail = { peripheral ->
                             // Log peripheral selection for session logging
                             mapViewModel.logPeripheralSelection(peripheral.peripheralId)
-                            
+
                             // Store only the peripheral ID instead of the entire object
                             navController.currentBackStackEntry?.savedStateHandle?.set(
                                     "peripheralId",
@@ -384,9 +424,7 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                             playlistService = playlistService,
                             mapViewModel = mapViewModel,
                             onNavigateBack = { navController.popBackStack() },
-                            onMenuClick = {
-                                navController.popBackStack()
-                            }
+                            onMenuClick = { navController.popBackStack() }
                     )
                 }
             }
@@ -448,16 +486,14 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                 modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             Surface(
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                color = Color.White,
-                shadowElevation = 8.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(screenHeight * 1f)
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = Color.White,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.fillMaxWidth().height(screenHeight * 1f)
             ) {
                 BottomSheetContent(
-                    onClose = { isSheetVisible = false },
-                    assistantViewModel = assistantViewModel
+                        onClose = { isSheetVisible = false },
+                        assistantViewModel = assistantViewModel
                 )
             }
         }
@@ -474,6 +510,8 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
                     onClose = { showDatabaseDataScreen = false }
             )
         }
+
+
     }
 }
 
@@ -486,8 +524,8 @@ fun MainPreview() {
     var showSyncScreen by remember { mutableStateOf(false) }
 
     GuideScreen(
-        mapViewModel = mapViewModel,
-        syncViewModel = syncViewModel,
-        onShowSync = { showSyncScreen = true }
+            mapViewModel = mapViewModel,
+            syncViewModel = syncViewModel,
+            onShowSync = { showSyncScreen = true }
     )
 }

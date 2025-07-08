@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -53,6 +54,7 @@ import com.example.dnm_beacon.services.MediaPlaylistService
 import com.example.dnm_beacon.state.rememberLanguageCode
 import com.example.dnm_beacon.sync.SyncViewModel
 import com.example.dnm_beacon.sync.database.PeripheralLocalization
+import com.example.dnm_beacon.ui.components.BeaconChangeAlertModal
 import com.example.dnm_beacon.ui.components.BeaconDetailFloatingCard
 import com.example.dnm_beacon.ui.components.LanguageSelector
 import com.example.dnm_beacon.ui.components.StoryListBottomSheet
@@ -62,6 +64,7 @@ import com.example.dnm_beacon.ui.theme.Primary500
 import com.example.dnm_beacon.ui.viewmodel.AppMode
 import com.example.dnm_beacon.ui.viewmodel.MapMode
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
+import com.example.dnm_beacon.utils.DevUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -74,6 +77,7 @@ fun MapScreen(
         syncViewModel: SyncViewModel,
         onShowSync: () -> Unit = {},
         playlistService: MediaPlaylistService,
+        topBeacon: PeripheralLocalization?,
         onNavigateToPeripheralDetail: (PeripheralLocalization) -> Unit = {}
 ) {
         val scope = rememberCoroutineScope()
@@ -94,6 +98,38 @@ fun MapScreen(
         var currentBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
         var currentAudioBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
         var focusBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+
+        // Beacon change alert modal state
+        var showBeaconChangeAlert by remember { mutableStateOf(false) }
+        var previousBeacon by remember { mutableStateOf<PeripheralLocalization?>(null) }
+
+        DisposableEffect(topBeacon) {
+                val beacon = topBeacon?.copy()
+                beacon?.let {
+                        return@let
+                }
+
+                scope.launch(Dispatchers.Main) {
+                        beacon?.let {beacon ->
+                                previousBeacon.let { prevBeacon ->
+                                        DevUtils.logI("MapScreen", "Top beacon: ${topBeacon?.intId} - Prev beacon: ${prevBeacon?.intId}")
+                                        if(beacon.peripheralId != prevBeacon?.peripheralId && prevBeacon != null) {
+                                                showBeaconChangeAlert = true
+                                        }
+                                }
+                        }
+                }
+
+                onDispose {
+                        previousBeacon = beacon
+                }
+        }
+
+        LaunchedEffect(currentItemAudio) {
+                if(currentItemAudio == null) {
+                        previousBeacon = null
+                }
+        }
 
         LaunchedEffect(Unit) { mapViewModel.setMapMode(MapMode.NORMAL) }
 
@@ -518,6 +554,26 @@ fun MapScreen(
                         }
                 }
         }
+
+        DevUtils.logI("MapScreen", "showBeaconChangeAlert: $showBeaconChangeAlert")
+
+        // Beacon change alert modal
+        BeaconChangeAlertModal(
+                isVisible = showBeaconChangeAlert,
+                newBeacon = topBeacon,
+                currentBeacon = previousBeacon,
+                newContentCount = 5,
+                onListenToNewContent = {
+                        showBeaconChangeAlert = false
+                        playlistService.skipToNext()
+                },
+                onContinueListening = {
+                        showBeaconChangeAlert = false
+                },
+                onDismiss = {
+                        showBeaconChangeAlert = false
+                }
+        )
 }
 
 @Preview(showBackground = true)
@@ -535,6 +591,7 @@ fun MapScreenPreview() {
                 syncViewModel = mockSyncViewModel,
                 onShowSync = {},
                 playlistService = mockPlaylistService,
+                topBeacon = null,
                 onNavigateToPeripheralDetail = {}
         )
 }

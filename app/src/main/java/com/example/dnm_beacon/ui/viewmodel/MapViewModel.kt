@@ -1,22 +1,24 @@
 package com.example.dnm_beacon.ui.viewmodel
 
-import androidx.compose.runtime.*
+import android.content.Context
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import com.example.dnm_beacon.models.TourProgress
+import com.example.dnm_beacon.models.TourRoute
+import com.example.dnm_beacon.session.ELogModeAction
+import com.example.dnm_beacon.session.SessionManager
+import com.example.dnm_beacon.ui.map.Floor
+import com.example.dnm_beacon.ui.map.FloorData
+import com.example.dnm_beacon.ui.map.MapConstants
+import com.example.dnm_beacon.utils.DevUtils
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.dsl.cameraOptions
 import com.mapbox.maps.plugin.animation.MapAnimationOptions
-import com.mapbox.maps.plugin.animation.flyTo
 import com.mapbox.maps.plugin.animation.easeTo
-import com.example.dnm_beacon.ui.map.MapConstants
-import com.example.dnm_beacon.ui.map.Floor
-import com.example.dnm_beacon.ui.map.FloorData
-import com.example.dnm_beacon.models.TourRoute
-import com.example.dnm_beacon.models.TourProgress
-import com.example.dnm_beacon.utils.DevUtils
-import com.example.dnm_beacon.session.SessionManager
-import com.example.dnm_beacon.session.ELogModeAction
-import android.content.Context
+import com.mapbox.maps.plugin.animation.flyTo
 
 enum class MapMode {
     NORMAL,     // Regular map view
@@ -353,6 +355,7 @@ class MapViewModel : ViewModel() {
      */
     fun switchToFloorByNumber(floorNumber: Int) {
         val targetFloor = getFloorByNumber(floorNumber)
+        DevUtils.logD("MapViewModel", "Target floor $targetFloor")
         if (_mapState.value.currentFloor != targetFloor) {
             DevUtils.logI("MapViewModel", "Auto-switching to floor $floorNumber (${targetFloor.displayName})")
             setCurrentFloor(targetFloor)

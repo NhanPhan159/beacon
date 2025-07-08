@@ -12,22 +12,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Observer
 import com.example.dnm_beacon.assistant.api.AssistantApi
 import com.example.dnm_beacon.assistant.repository.ClientIdManager
 import com.example.dnm_beacon.beacon.DnmBeaconManager
-import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.config.ApiConstants
-import com.example.dnm_beacon.ui.screens.MainNavScreen
-import com.example.dnm_beacon.ui.theme.MyAppTheme
 import com.example.dnm_beacon.session.SessionManager
 import com.example.dnm_beacon.sync.SyncViewModel
+import com.example.dnm_beacon.ui.screens.MainNavScreen
 import com.example.dnm_beacon.ui.theme.MyAppTheme
-import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
 
@@ -35,7 +32,7 @@ class MainActivity : ComponentActivity() {
     private var bluetoothAdapter: BluetoothAdapter? = null
 
     // State to store beacon data
-    private var currentBeacons: List<BeaconResult> = emptyList()
+//    private var currentBeacons: List<BeaconResult> = emptyList()
 
     private val permissionLauncher =
             registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -74,13 +71,13 @@ class MainActivity : ComponentActivity() {
         beaconManager = DnmBeaconManager(this)
 
         // Observe beaconsLiveData and log changes
-        beaconManager.beaconsLiveData.observe(
-                this,
-                Observer { beacons ->
-                    // Save to state
-                    currentBeacons = beacons
-                }
-        )
+//        beaconManager.beaconsLiveData.observe(
+//                this,
+//                Observer { beacons ->
+//                    // Save to state
+//                    currentBeacons = beacons
+//                }
+//        )
 
         setContent { MyAppTheme { MainNavScreen(beaconManager = beaconManager) } }
 
@@ -169,5 +166,5 @@ class MainActivity : ComponentActivity() {
     }
 
     // Getter for current beacons state
-    fun getCurrentBeacons(): List<BeaconResult> = currentBeacons
+//    fun getCurrentBeacons(): List<BeaconResult> = currentBeacons
 }

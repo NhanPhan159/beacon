@@ -124,8 +124,7 @@ class DnmBeaconManager(
         // }
 
         // Update LiveData with sorted results
-        // Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to
-        // LiveData")
+//         Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to LiveData")
         beaconsLiveData.postValue(sortedResults)
     }
 

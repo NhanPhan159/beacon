@@ -16,7 +16,7 @@ class DnmBeaconSimulator : BeaconSimulator {
 
     private val simulatedBeacons = mutableListOf<Beacon>()
     private val lastRssiUpdateTimes = mutableMapOf<String, Long>()
-    private var rssiUpdateIntervalMs = 2000L // Update RSSI every 2 seconds (configurable)
+    private var rssiUpdateIntervalMs = 10000L // Update RSSI every 2 seconds (configurable)
 
     init {
         setupSimulatedBeacons()
