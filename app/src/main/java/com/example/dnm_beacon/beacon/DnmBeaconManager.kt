@@ -18,7 +18,7 @@ import org.altbeacon.beacon.BeaconParser
 import org.altbeacon.beacon.Region
 import kotlin.math.pow
 
-const val isSimulating = true
+const val isSimulating = false
 
 class DnmBeaconManager(
         private val context: Context,
