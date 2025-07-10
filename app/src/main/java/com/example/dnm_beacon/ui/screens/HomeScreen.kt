@@ -354,7 +354,7 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             localizedSections.forEach { localizedSection ->
-                                LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel)
+                                LocalizedSectionCard(localizedSection = localizedSection, mapViewModel = mapViewModel, onNavigateToMap = onNavigateToMap, navController = navController)
                             }
                         }
                     }
@@ -457,7 +457,9 @@ private fun VietnameseVariantSelector() {
 @Composable
 private fun LocalizedSectionCard(
     localizedSection: LocalizedSectionData,
-    mapViewModel: MapViewModel
+    mapViewModel: MapViewModel,
+    onNavigateToMap: () -> Unit,
+    navController: NavController
 ) {
     Card(
         Modifier
@@ -466,6 +468,31 @@ private fun LocalizedSectionCard(
             .clickable {
                 // Log section selection for session logging
                 mapViewModel.logSectionSelection(localizedSection.id)
+                
+                // Navigate to map screen and focus on section coordinates
+                onNavigateToMap()
+                navController.navigate("map") {
+                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                
+                // Focus on section coordinates after navigation
+                // Use a small delay to ensure navigation completes first
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    kotlinx.coroutines.delay(300) // Wait for navigation animation
+                    
+                    // Switch to the correct floor first
+                    mapViewModel.switchToFloorByNumber(localizedSection.floor)
+                    
+                    // Then move to the section coordinates
+                    mapViewModel.moveToBeacon(
+                        localizedSection.x,
+                        localizedSection.y,
+                        19.0, // Zoom level for section focus
+                        true // Animate the movement
+                    )
+                }
             },
         shape = RoundedCornerShape(16.dp)
     ) {

@@ -71,6 +71,8 @@ import com.example.dnm_beacon.ui.theme.SlateBlue500
 import com.example.dnm_beacon.ui.theme.WoodBrown400
 import com.example.dnm_beacon.ui.viewmodel.MapViewModel
 import com.example.dnm_beacon.utils.Func
+import com.example.dnm_beacon.session.SessionManager
+import com.example.dnm_beacon.session.ELogModeAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -99,6 +101,11 @@ fun PeripheralDetailScreen(
 
         // State to save previous audio state
         var savedAudioState by remember { mutableStateOf<SavedAudioState?>(null) }
+
+        // Set context for session logging in MapViewModel
+        LaunchedEffect(Unit) {
+                mapViewModel.setContext(context)
+        }
 
         // Fetch peripheral data and artifacts
         LaunchedEffect(peripheralId, languageCode) {
@@ -185,6 +192,11 @@ fun PeripheralDetailScreen(
                 if (selectedArtifact?.id == artifact.id) {
                         handleBackToPeripheral()
                 } else {
+                        // Log artifact selection for session logging
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                SessionManager.logAction(context, ELogModeAction.SELECT_ARTIFACT, artifact.id)
+                        }
+
                         // Switching to artifact - save current audio state
                         val peripheralMediaItem =
                                 peripheral?.let { peri ->

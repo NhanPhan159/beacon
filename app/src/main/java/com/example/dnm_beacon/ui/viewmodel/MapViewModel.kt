@@ -150,10 +150,6 @@ class MapViewModel : ViewModel() {
         }
     }
 
-    fun toggleAppMode() {
-        setAppMode(if (_appState.value.appMode == AppMode.AUTO) AppMode.DISCOVERY else AppMode.AUTO)
-    }
-
     fun setMapMode(mode: MapMode) {
         _appState.value = _appState.value.copy(mapMode = mode)
     }
