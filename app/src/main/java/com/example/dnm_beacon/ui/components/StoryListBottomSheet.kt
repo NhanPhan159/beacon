@@ -59,6 +59,7 @@ import com.example.dnm_beacon.utils.Func
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 @Composable
 fun StoryListBottomSheet(
@@ -305,9 +306,12 @@ fun StoryListBottomSheet(
             // Content based on contentType
             when (contentType) {
                 BottomSheetContent.STORY_LIST -> {
+                    val listState = rememberLazyListState()
+
                     // Show skeleton items while loading
                     if (isLoading || !showContent) {
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
@@ -326,49 +330,89 @@ fun StoryListBottomSheet(
                         }
                     }
 
-                    // Show all story items at once with single animation
-                    if (!localizedStoryItems.isEmpty()) {
+                    // Show all story items
+                    if (localizedStoryItems.isNotEmpty()) {
                         AnimatedVisibility(
                             visible = showContent,
                             enter = fadeIn(animationSpec = tween(600))
                         ) {
-                            LazyColumn(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
-                                    .padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(bottom = 96.dp)
-                            ) {
-                                items(
-                                    items = localizedStoryItems,
-                                    key = { item -> "${item.peripheralId}" }
-                                ) { localizedItem ->
-                                    val index = localizedStoryItems.indexOf(localizedItem)
-                                    val imageUrl = if (localizedItem.imgSrcList.isNotBlank())
-                                        localizedItem.imgSrcList else null
-
-                                    StoryListItem(
-                                        title = localizedItem.name,
-                                        duration = Func.formatDuration(
-                                            localizedItem.descriptionAudioDuration ?: 60,
-                                            langCode
-                                        ),
-                                        sectionName = localizedItem.sectionName,
-                                        imageUrl = imageUrl,
-                                        isSelected = index == 0, // First item selected
-                                        isActive = index == 2, // Third item active
-                                        number = index + 1, // Show 1-based numbering
-                                        onClick = {
-                                            onContentTypeChange(BottomSheetContent.DETAIL)
-                                            onFocusBeaconChange(localizedItem)
-                                            mapViewModel.moveToBeacon(
-                                                localizedItem.x,
-                                                localizedItem.y,
-                                                20.0
-                                            )
+                                    .pointerInput(
+                                        listState.firstVisibleItemIndex,
+                                        listState.firstVisibleItemScrollOffset,
+                                        isDragging
+                                    ) {
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                val layoutInfo = listState.layoutInfo
+                                                val isAtTop = listState.firstVisibleItemIndex == 0 &&
+                                                        listState.firstVisibleItemScrollOffset == 0
+                                                val isAtBottom =
+                                                    layoutInfo.visibleItemsInfo.lastOrNull()?.index ==
+                                                            layoutInfo.totalItemsCount - 1
+                                                if (isAtTop || isAtBottom) {
+                                                    isDragging = true
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                if (isDragging) {
+                                                    val closestSnapPoint = findClosestSnapPoint(dragHeight)
+                                                    isDragging = false
+                                                    onSnapPointChange(closestSnapPoint)
+                                                }
+                                            }
+                                        ) { _, dragAmount ->
+                                            if (isDragging) {
+                                                val dragDelta = with(density) { dragAmount.y.toDp() }
+                                                dragHeight = (dragHeight - dragDelta).coerceIn(
+                                                    snapHeights[BottomSheetSnapPoint.MINIMIZED]!!,
+                                                    snapHeights[BottomSheetSnapPoint.EXPANDED]!!
+                                                )
+                                            }
                                         }
-                                    )
+                                    }
+                            ) {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(bottom = 96.dp)
+                                ) {
+                                    items(
+                                        items = localizedStoryItems,
+                                        key = { item -> "${item.peripheralId}" }
+                                    ) { localizedItem ->
+                                        val index = localizedStoryItems.indexOf(localizedItem)
+                                        val imageUrl = if (localizedItem.imgSrcList.isNotBlank())
+                                            localizedItem.imgSrcList else null
+
+                                        StoryListItem(
+                                            title = localizedItem.name,
+                                            duration = Func.formatDuration(
+                                                localizedItem.descriptionAudioDuration ?: 60,
+                                                langCode
+                                            ),
+                                            sectionName = localizedItem.sectionName,
+                                            imageUrl = imageUrl,
+                                            isSelected = index == 0,
+                                            isActive = index == 2,
+                                            number = index + 1,
+                                            onClick = {
+                                                onContentTypeChange(BottomSheetContent.DETAIL)
+                                                onFocusBeaconChange(localizedItem)
+                                                mapViewModel.moveToBeacon(
+                                                    localizedItem.x,
+                                                    localizedItem.y,
+                                                    20.0
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
