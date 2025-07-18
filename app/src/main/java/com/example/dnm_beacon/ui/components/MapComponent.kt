@@ -116,6 +116,14 @@ fun MapComponent(
                 val allPeripherals = allPeripheralsDeferred.await()
                 val floorPeripherals = floorPeripheralsDeferred.await()
 
+                // Log loaded peripherals for debugging
+                allPeripherals.forEach { peripheral ->
+                    println("[MapComponent] ALL Peripheral: id=${peripheral.id}, intId=${peripheral.intId}, itemNumber=${peripheral.itemNumber}, MAC=${peripheral.macAddress}, Section=${peripheral.sectionId}, Pos=(${peripheral.x},${peripheral.y}), Floor=?")
+                }
+                floorPeripherals.forEach { peripheral ->
+                    println("[MapComponent] FLOOR Peripheral: id=${peripheral.id}, intId=${peripheral.intId}, itemNumber=${peripheral.itemNumber}, MAC=${peripheral.macAddress}, Section=${peripheral.sectionId}, Pos=(${peripheral.x},${peripheral.y}), Floor=${mapState.currentFloor.level}")
+                }
+
                 // Only update if we actually got data
                 if (allPeripherals.isNotEmpty() || floorPeripherals.isNotEmpty()) {
                     withContext(Dispatchers.Main) {
@@ -196,6 +204,10 @@ fun MapComponent(
             PeripheralRenderingMode.TOUR_BASED -> peripheralData.tourBased
         }
         println("MapComponent: Current peripherals for ${mapState.peripheralRenderingMode}: ${result.size} (loading: $isLoadingFloorData)")
+        // Log each peripheral in the result for debugging
+        result.forEach { p ->
+            println("[MapComponent] CURRENT Peripheral: id=${p.id}, intId=${p.intId}, itemNumber=${p.itemNumber}, MAC=${p.macAddress}, Section=${p.sectionId}, Pos=(${p.x},${p.y})")
+        }
         result
     }
 

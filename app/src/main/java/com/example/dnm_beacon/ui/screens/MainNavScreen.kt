@@ -65,7 +65,7 @@ import kotlinx.coroutines.withContext
 
 // Import the PeripheralDetailScreen that's defined in the same package
 // Since it's in the same package, it should be accessible
-val isSyncFile = false // Set to false to disable file syncing
+val isSyncFile = true // Set to false to disable file syncing
 
 /**
  * Mode-based beacon interaction behavior:
@@ -84,9 +84,9 @@ val isSyncFile = false // Set to false to disable file syncing
 // Simulation mapping for specific MAC addresses (only in development mode)
 private fun mappingMac(macAddress: String): String? {
     return when (macAddress) {
-        "E0:99:1C:7C:C4:2C" -> "80:EC:CC:CF:61:6B"
-        "E3:3A:AC:3B:1D:6C" -> "80:EC:CC:CF:61:B2"
-        "DF:37:F1:78:7B:30" -> "EF:18:40:FC:0B:01"
+        "E0:99:1C:7C:C4:2C" -> "DF:37:F1:78:7B:30"
+        "DF:37:F1:78:7B:30" -> "E3:3A:AC:3B:1D:6C"
+        "E3:3A:AC:3B:1D:6C" -> "E0:99:1C:7C:C4:2C"
         else -> macAddress
     }
 }
@@ -178,7 +178,8 @@ fun MainNavScreen(beaconManager: DnmBeaconManager? = null) {
 
                 for (rawBeacon in rawBeaconResults) {
                     try {
-                        val mappedMac = mappingMac(rawBeacon.id) ?: rawBeacon.id
+//                        val mappedMac = mappingMac(rawBeacon.id) ?: rawBeacon.id
+                        val mappedMac = rawBeacon.id
                         val peripheral = syncViewModel.getPeripheralByMac(mappedMac)
 
                         if (peripheral != null) {

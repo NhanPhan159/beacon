@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.MutableLiveData
+import com.example.dnm_beacon.beacon.config.BeaconAdjacency
 import com.example.dnm_beacon.beacon.config.ScanConfig
 import com.example.dnm_beacon.beacon.models.BeaconResult
 import com.example.dnm_beacon.beacon.processor.RssiProcessor
@@ -34,6 +35,10 @@ class DnmBeaconManager(
     val beaconsLiveData = MutableLiveData<List<BeaconResult>>()
 
     private var updateRunnable: Runnable? = null
+    
+    // Adjacency tracking
+    private var lastTopMac: String? = null
+    private val adjacencyMap = BeaconAdjacency.getAdjacencyMap()
 
     init {
         Log.d("DnmBeaconManager", "Initializing DnmBeaconManager")
@@ -97,35 +102,83 @@ class DnmBeaconManager(
 
     private fun updateBeaconResults() {
         val allBeacons = rssiProcessor.getAllBeacons()
-        // Log.d("DnmBeaconManager", "Updating beacon results: ${allBeacons.size} processed
-        // beacons")
+        Log.d("DnmBeaconManager", "Processing ${allBeacons.size} beacons for adjacency filtering")
 
-        val results =
-                allBeacons.map { beaconData ->
-                    val distance = calculateDistance(beaconData.filteredRssi, config.defaultTxPower)
-                    // Log.d("DnmBeaconManager", "Beacon ${beaconData.id}:
-                    // RSSI=${beaconData.filteredRssi}, Distance=${distance}m")
+        // Filter beacons with sufficient signal strength and recent updates
+        val now = System.currentTimeMillis()
+        val recentBeacons = allBeacons.filter { beacon ->
+            beacon.filteredRssi >= config.rssiThreshold && // RSSI threshold from config
+            (now - beacon.lastUpdated) < config.beaconTimeoutMs // Recent updates timeout from config
+        }
 
-                    BeaconResult.fromBeaconData(
-                            beaconData = beaconData,
-                            macAddress = beaconData.id,
-                            distance = distance,
-                            txPower = config.defaultTxPower
-                    )
-                }
+        Log.d("DnmBeaconManager", "Found ${recentBeacons.size} recent beacons with good signal strength")
+
+        // Apply conditional adjacency filtering (if enabled)
+        val validBeacons = if (config.enableAdjacencyFilter) {
+            applyAdjacencyFilter(recentBeacons)
+        } else {
+            recentBeacons
+        }
+
+        val results = validBeacons.map { beaconData ->
+            val distance = calculateDistance(beaconData.filteredRssi, config.defaultTxPower)
+            BeaconResult.fromBeaconData(
+                    beaconData = beaconData,
+                    macAddress = beaconData.id,
+                    distance = distance,
+                    txPower = config.defaultTxPower
+            )
+        }
 
         // Sort beacons by RSSI (highest first) before posting to LiveData
         val sortedResults = results.sortedByDescending { it.rssi }
 
-        // Log.d("DnmBeaconManager", "Sorted beacons by RSSI:")
-        // sortedResults.forEachIndexed { index, beacon ->
-        //     Log.d("DnmBeaconManager", "${index + 1}. ID=${beacon.id}, RSSI=${beacon.rssi},
-        // Distance=${beacon.distance}m")
-        // }
+        // Update last top MAC if we have results
+        if (sortedResults.isNotEmpty()) {
+            lastTopMac = sortedResults[0].macAddress
+            Log.d("DnmBeaconManager", "Updated last top MAC to: ${lastTopMac}")
+        }
 
-        // Update LiveData with sorted results
-//         Log.d("DnmBeaconManager", "Posting ${sortedResults.size} sorted beacon results to LiveData")
+        Log.d("DnmBeaconManager", "Posting ${sortedResults.size} filtered and sorted beacon results to LiveData")
         beaconsLiveData.postValue(sortedResults)
+    }
+
+    /**
+     * Apply conditional adjacency filtering
+     * If we have a previous top MAC and adjacent beacons are found, only consider adjacent beacons
+     * Otherwise, fallback to all recent beacons
+     */
+    private fun applyAdjacencyFilter(recentBeacons: List<com.example.dnm_beacon.beacon.models.BeaconData>): List<com.example.dnm_beacon.beacon.models.BeaconData> {
+        // If no previous top MAC, use all recent beacons
+        if (lastTopMac == null) {
+            Log.d("DnmBeaconManager", "No previous top MAC, using all ${recentBeacons.size} recent beacons")
+            return recentBeacons
+        }
+
+        // Check if any of the recent beacons are adjacent to the last top MAC
+        val adjacentBeacons = recentBeacons.filter { beacon ->
+            val isAdjacent = BeaconAdjacency.areAdjacent(lastTopMac!!, beacon.id)
+            val isSelf = beacon.id == lastTopMac
+            val isValid = isAdjacent || isSelf
+            
+            if (isValid) {
+                Log.d("DnmBeaconManager", "Beacon ${beacon.id} is ${if (isSelf) "self" else "adjacent"} to last top MAC $lastTopMac")
+            }
+            
+            isValid
+        }
+
+        Log.d("DnmBeaconManager", "Found ${adjacentBeacons.size} adjacent beacons to last top MAC: $lastTopMac")
+
+        // If we found adjacent beacons, use only those
+        if (adjacentBeacons.isNotEmpty()) {
+            Log.d("DnmBeaconManager", "Using adjacency filter: ${adjacentBeacons.size} adjacent beacons")
+            return adjacentBeacons
+        }
+
+        // Fallback: no adjacent beacons found, use all recent beacons
+        Log.d("DnmBeaconManager", "No adjacent beacons found, falling back to all ${recentBeacons.size} recent beacons")
+        return recentBeacons
     }
 
     private fun calculateDistance(rssi: Double, txPower: Int): Double {

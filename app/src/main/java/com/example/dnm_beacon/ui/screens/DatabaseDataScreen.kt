@@ -73,41 +73,33 @@ fun DatabaseDataScreen(
     LaunchedEffect(Unit) {
         scope.launch {
             try {
-                // TODO: UNCOMMENT FOR REAL DATA - Database fetching code
-                // val dbPeripherals = syncViewModel.getAllPeripherals()
-                // val dbArtifacts = syncViewModel.getAllArtifacts()
-                // val dbSections = syncViewModel.getAllSections()
-                // val dbRoutes = syncViewModel.getAllRoutes()
+                // UNCOMMENT FOR REAL DATA - Database fetching code
+                val dbPeripherals = syncViewModel.getAllPeripherals()
+                val dbArtifacts = syncViewModel.getAllArtifacts()
+                val dbSections = syncViewModel.getAllSections()
+                val dbRoutes = syncViewModel.getAllRoutes()
 
-                // TODO: UNCOMMENT FOR REAL DATA - Use dummy data if database is empty and dummy data is enabled
-                // peripherals = if (dbPeripherals.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
-                //     DummyData.getDummyPeripherals()
-                // } else {
-                //     dbPeripherals
-                // }
-                // 
-                // artifacts = dbArtifacts
-                // sections = dbSections
-                // 
-                // routes = if (dbRoutes.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
-                //     DummyData.getDummyRoutes()
-                // } else {
-                //     dbRoutes
-                // }
+                // Use dummy data if database is empty and dummy data is enabled
+                peripherals = if (dbPeripherals.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                    DummyData.getDummyPeripherals()
+                } else {
+                    dbPeripherals
+                }
 
-                // UI DEVELOPMENT ONLY - Using dummy data for preview
-                peripherals = DummyData.getDummyPeripherals()
-                artifacts = emptyList() // TODO: Add dummy artifacts if needed
-                sections = emptyList() // TODO: Add dummy sections if needed
-                routes = DummyData.getDummyRoutes()
+                artifacts = dbArtifacts
+                sections = dbSections
+                routes = if (dbRoutes.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                    DummyData.getDummyRoutes()
+                } else {
+                    dbRoutes
+                }
 
                 // log detail peripheral data
                 peripherals.forEach { peripheral ->
                     Log.d("DatabaseDataScreen", "Peripheral: ${peripheral.itemNumber}, MAC: ${peripheral.macAddress}, Section ID: ${peripheral.sectionId} Thumnail Src: ${peripheral.thumbnailSrc}, Position: (${peripheral.x}, ${peripheral.y}), RSSI: ${peripheral.rssiThreshold}, Img Src: ${peripheral.imgSrcList}, Int ID: ${peripheral.intId}, Code ID: ${peripheral.codeId}, Localized Data: ${peripheral.localizedData}, Created At: ${peripheral.createdAt}, Updated At: ${peripheral.updatedAt}")
                 }
+                Log.d("DatabaseDataScreen", "Loaded peripherals count: ${peripherals.size}")
 
-            } catch (e: Exception) {
-                // Handle error
             } finally {
                 isLoading = false
             }
@@ -159,34 +151,33 @@ fun DatabaseDataScreen(
                             scope.launch {
                                 isLoading = true
                                 try {
-                                    // TODO: UNCOMMENT FOR REAL DATA - Database fetching code
-                                    // val dbPeripherals = syncViewModel.getAllPeripherals()
-                                    // val dbArtifacts = syncViewModel.getAllArtifacts()
-                                    // val dbSections = syncViewModel.getAllSections()
-                                    // val dbRoutes = syncViewModel.getAllRoutes()
+                                    // UNCOMMENT FOR REAL DATA - Database fetching code
+                                    val dbPeripherals = syncViewModel.getAllPeripherals()
+                                    val dbArtifacts = syncViewModel.getAllArtifacts()
+                                    val dbSections = syncViewModel.getAllSections()
+                                    val dbRoutes = syncViewModel.getAllRoutes()
 
-                                    // TODO: UNCOMMENT FOR REAL DATA - Use dummy data if database is empty and dummy data is enabled
-                                    // peripherals = if (dbPeripherals.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
-                                    //     DummyData.getDummyPeripherals()
-                                    // } else {
-                                    //     dbPeripherals
-                                    // }
-                                    // 
-                                    // artifacts = dbArtifacts
-                                    // sections = dbSections
-                                    // 
-                                    // routes = if (dbRoutes.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
-                                    //     DummyData.getDummyRoutes()
-                                    // } else {
-                                    //     dbRoutes
-                                    // }
+                                    peripherals = if (dbPeripherals.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                                        DummyData.getDummyPeripherals()
+                                    } else {
+                                        dbPeripherals
+                                    }
 
-                                    // UI DEVELOPMENT ONLY - Using dummy data for preview
-                                    peripherals = DummyData.getDummyPeripherals()
-                                    artifacts = emptyList() // TODO: Add dummy artifacts if needed
-                                    sections = emptyList() // TODO: Add dummy sections if needed
-                                    routes = DummyData.getDummyRoutes()
-                                } finally {
+                                    artifacts = dbArtifacts
+                                    sections = dbSections
+                                    routes = if (dbRoutes.isEmpty() && DummyData.DUMMY_DATA_ENABLED) {
+                                        DummyData.getDummyRoutes()
+                                    } else {
+                                        dbRoutes
+                                    }
+
+                                    peripherals.forEach { peripheral ->
+                                        Log.d("DatabaseDataScreen", "Peripheral: ${peripheral.itemNumber}, MAC: ${peripheral.macAddress}, Section ID: ${peripheral.sectionId} Thumnail Src: ${peripheral.thumbnailSrc}, Position: (${peripheral.x}, ${peripheral.y}), RSSI: ${peripheral.rssiThreshold}, Img Src: ${peripheral.imgSrcList}, Int ID: ${peripheral.intId}, Code ID: ${peripheral.codeId}, Localized Data: ${peripheral.localizedData}, Created At: ${peripheral.createdAt}, Updated At: ${peripheral.updatedAt}")
+                                    }
+                                    Log.d("DatabaseDataScreen", "Loaded peripherals count: ${peripherals.size}")
+
+                                    isLoading = false
+                                } catch (e: Exception) {
                                     isLoading = false
                                 }
                             }
