@@ -65,7 +65,7 @@ import kotlinx.coroutines.withContext
 
 // Import the PeripheralDetailScreen that's defined in the same package
 // Since it's in the same package, it should be accessible
-val isSyncFile = true // Set to false to disable file syncing
+val isSyncFile = false // Set to false to disable file syncing
 
 /**
  * Mode-based beacon interaction behavior:
